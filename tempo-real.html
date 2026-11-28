@@ -981,6 +981,7 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
       <label class="fchk pmit"><input type="checkbox" id="pmIcone"><span class="pmtx"><b>Trocar o ícone no mapa</b><small>Ligado de fábrica</small></span><span class="pmsw" aria-hidden="true"></span></label>
       <label class="fchk pmit"><input type="checkbox" id="pmAncora"><span class="pmtx"><b>Cerca rápida</b><small>Botão da âncora no veículo</small></span><span class="pmsw" aria-hidden="true"></span></label>
       <label class="fchk pmit"><input type="checkbox" id="pmEu"><span class="pmtx"><b>Minha posição</b><small>Ver a posição do próprio celular no mapa</small></span><span class="pmsw" aria-hidden="true"></span></label>
+      <label class="fchk pmit"><input type="checkbox" id="pmGsmGps"><span class="pmtx"><b>📡 Ver horário GSM e GPS</b><small>Mostra no cartão do veículo a hora do último contato (GSM) e da última posição (GPS), como o administrador vê. Útil para técnico.</small></span><span class="pmsw" aria-hidden="true"></span></label><!-- 28/11/2026 (dono): técnico Eberson -->
       <label class="fchk pmit"><input type="checkbox" id="pmAssistente"><span class="pmtx"><b>✨ Assistente de IA</b><small>Libera o Assistente Rastreando GPS para este cliente (ainda não aparece para ele: só fica marcado)</small></span><span class="pmsw" aria-hidden="true"></span></label><!-- 04/11/2026 (dono): permissão reservada; a cobrança e a versão do cliente vêm depois -->
       <label class="fchk pmit"><input type="checkbox" id="pmSemSocorro"><span class="pmtx"><b>Esconder Socorro e serviços</b><small>Some o caminhão do mapa e o cartão na aba Mais (reboque, chaveiro, mecânico...)</small></span><span class="pmsw" aria-hidden="true"></span></label><!-- 03/11/2026 (dono) -->
       <label class="fchk pmit"><input type="checkbox" id="pmRuaCel"><span class="pmtx"><b>Vista da rua no celular</b><small>No cartão do veículo, a foto da rua toma o lugar de odômetro, combustível e faturas</small></span><span class="pmsw" aria-hidden="true"></span></label>
@@ -3536,7 +3537,7 @@ function atualizar(){
       $('vUpd').innerHTML = (ult ? '<span class="upl gsm">'+icG+'GSM '+horaAtual(ult)+'</span>' : '')+
         '<span class="upl gps'+(pOk?'':' ruim')+'">'+icP+(v.gpsT ? (pOk?'GPS ':'GPS ')+horaAtual(v.gpsT) : 'GPS sem sinal')+'</span>'; }
     /* 14/10/2026 (pedido do dono: clientes estranhavam "GPS sem sinal"): o CLIENTE vê só a hora da última atualização. O administrador continua vendo GSM e GPS. */
-    if(!ehAdmin) $('vUpd').textContent = ult ? 'Atualizado '+horaAtual(ult) : '';
+    if(!ehAdmin && !(permCli&&permCli.verGsmGps===true)) $('vUpd').textContent = ult ? 'Atualizado '+horaAtual(ult) : ''; /* 28/11/2026: quem tem 'Ver horário GSM e GPS' (técnico) vê os dois */
     if(v.tag) $('vUpd').textContent = v.fix ? 'Vista às '+horaAtual(v.fix) : ''; /* 16/10/2026 */
     if(!v.addr) buscarEndereco(v);
     const endereco = sp ? 'Aguardando o primeiro sinal do rastreador' : (v.addr || v.geo || '');
@@ -4669,11 +4670,11 @@ async function carregarPermissoes(){
   if(ehAdmin){ permCli={smsBloqueio:true,reset:true,editarNome:true,cercaRapida:true,minhaPosicao:true,appBloqueio:true,cercaBloqueio:true,semBloqueio:false,frotista:true}; cobrCli=null; mostrarBotoesSms(); try{ frAbaAplicar() }catch(e){} try{ retAplicar() }catch(e){} return }
   if(!lsGet('rg_token')) return;
   /* permissões guardadas no usuário do Traccar: Bloquear/Desbloquear pelo app e cerca que bloqueia (padrão: liberado) */
-  try{ const rs=await minhaSessao(); if(rs.ok){ const me=await rs.json(); permCli.appBloqueio=permAttr(me,'appBloqueio'); permCli.cercaBloqueio=permAttr(me,'cercaBloqueio'); permCli.semBloqueio=attrLig(me,'semBloqueio'); permCli.frotista=attrLig(me,'frotista'); permCli.semSocorro=attrLig(me,'semSocorro'); permCli.assistenteIA=attrLig(me,'assistenteIA'); /* 04/11/2026 */ mostrarBotoesSms(); try{ deslizePintar() }catch(e){} try{ rbAplicar() }catch(e){} try{ frAbaAplicar() }catch(e){} try{ const cv=cartao(); if(cv) motLinha(cv) }catch(e){} } }catch(e){ if(e.sessao) return }
+  try{ const rs=await minhaSessao(); if(rs.ok){ const me=await rs.json(); permCli.appBloqueio=permAttr(me,'appBloqueio'); permCli.cercaBloqueio=permAttr(me,'cercaBloqueio'); permCli.semBloqueio=attrLig(me,'semBloqueio'); permCli.frotista=attrLig(me,'frotista'); permCli.semSocorro=attrLig(me,'semSocorro'); permCli.assistenteIA=attrLig(me,'assistenteIA'); /* 04/11/2026 */ permCli.verGsmGps=attrLig(me,'verGsmGps'); /* 28/11/2026 */ mostrarBotoesSms(); try{ deslizePintar() }catch(e){} try{ rbAplicar() }catch(e){} try{ frAbaAplicar() }catch(e){} try{ const cv=cartao(); if(cv) motLinha(cv) }catch(e){} } }catch(e){ if(e.sessao) return }
   try{
     const r=await fetch(DESB_URL,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',body:JSON.stringify({acao:'minhas',token:lsGet('rg_token')})});
     if(!r.ok) return;
-    const j=await r.json(); permCli=Object.assign({smsBloqueio:false,reset:false,editarNome:false,cercaRapida:false,minhaPosicao:false},j.perm||{},{appBloqueio:permCli.appBloqueio,cercaBloqueio:permCli.cercaBloqueio,semBloqueio:permCli.semBloqueio,frotista:permCli.frotista,semSocorro:permCli.semSocorro,assistenteIA:permCli.assistenteIA,modFrotaAteMs:Number(j.modFrotaAteMs||0),modFrotaTeste:j.modFrotaTeste===true}); cobrCli=j.cobranca||null;
+    const j=await r.json(); permCli=Object.assign({smsBloqueio:false,reset:false,editarNome:false,cercaRapida:false,minhaPosicao:false},j.perm||{},{appBloqueio:permCli.appBloqueio,cercaBloqueio:permCli.cercaBloqueio,semBloqueio:permCli.semBloqueio,frotista:permCli.frotista,semSocorro:permCli.semSocorro,assistenteIA:permCli.assistenteIA,verGsmGps:permCli.verGsmGps,modFrotaAteMs:Number(j.modFrotaAteMs||0),modFrotaTeste:j.modFrotaTeste===true}); cobrCli=j.cobranca||null;
     try{ lsSet(mfChave(),String(Number(j.modFrotaAteMs||0))) }catch(e){} /* 04/11/2026: guarda para a próxima abertura */
     try{ modFrotaAplicar() }catch(e){}
     mostrarBotoesSms(); fichasAplicar(); try{ retAplicar() }catch(e){} try{ leitorAplicar() }catch(e){} try{ rbAplicar() }catch(e){} try{ drAplicar() }catch(e){} try{ logoAplicar() }catch(e){} try{ ruaRedesenhar() }catch(e){}
@@ -5055,6 +5056,7 @@ function mostrarPermTraccar(u){
   $('pmSemBloq').checked=attrLig(u,'semBloqueio'); pmSemBloqPintar();
   $('pmSemSocorro').checked=attrLig(u,'semSocorro'); /* 03/11/2026 */
   $('pmAssistente').checked=attrLig(u,'assistenteIA'); /* 04/11/2026 */
+  $('pmGsmGps').checked=attrLig(u,'verGsmGps'); /* 28/11/2026 */
   $('pmMapa').value=(u.attributes&&u.attributes.mapa==='google')?'google':'gratis';
   const t=validadeDe(u); $('pmValidade').value=t?isoData(t):''; $('pmHora').value=t?horaSP(t):'23:59'; textoValidade();
 }
@@ -5064,6 +5066,7 @@ async function salvarPermTraccar(u){
   if(app) delete attrs.appBloqueio; else attrs.appBloqueio=false;
   if(cb) delete attrs.cercaBloqueio; else attrs.cercaBloqueio=false;
   if(sem) attrs.semBloqueio=true; else delete attrs.semBloqueio;
+  if($('pmGsmGps').checked) attrs.verGsmGps=true; else delete attrs.verGsmGps; /* 28/11/2026 (dono): técnico vê GSM e GPS */
   if($('pmAssistente').checked) attrs.assistenteIA=true; else delete attrs.assistenteIA; /* 04/11/2026 (dono): permissão do assistente de IA (só fica gravada) */
   if($('pmSemSocorro').checked) attrs.semSocorro=true; else delete attrs.semSocorro; /* 03/11/2026 (dono): esconde Socorro e serviços deste cliente */
   if($('pmMapa').value==='google') attrs.mapa='google'; else delete attrs.mapa; /* mapa do Google por cliente (4.49) */
