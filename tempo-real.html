@@ -3960,7 +3960,7 @@ function desenharLista(){
   if(q) buscaCliGarantir(desenharLista);
   const tem=temTags(); $('vFil').style.display=tem?'':'none'; if(!tem) vFiltro='todos'; /* 16/10/2026: filtro só aparece se houver tag */
   abasDesenhar();
-  const lista=veiculos.filter(v=>abaMostra(v) && (vFiltro==='todos'||(vFiltro==='tag'?v.tag:!v.tag)) && (!q||v.nome.toLowerCase().includes(q)||v.placa.toLowerCase().includes(q)||buscaCliTxt(v).includes(q))); /* 28/10/2026: também pelo nome do cliente */
+  const lista=veiculos.filter(v=>abaMostra(v) && (vFiltro==='todos'||(vFiltro==='tag'?v.tag:!v.tag)) && (!q||v.nome.toLowerCase().includes(q)||v.placa.toLowerCase().includes(q)||buscaCliTxt(v).includes(q)||(ehAdmin&&ladoCasa(v,q,q.replace(/\D/g,''))))); /* 28/10/2026: também pelo nome do cliente; 29/11/2026 (dono): administrador acha também pelo IMEI e pelo chip, inteiros ou só um pedaço (mesma busca do computador) */
   const naAba=!!abaAtiva();
   $('vList').innerHTML = lista.map(v=>{
     const [t,c]=status(v);
