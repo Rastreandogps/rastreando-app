@@ -4271,9 +4271,13 @@ $('cmdOk').onclick=async ()=>{
     if(!r || !r.ok) throw new Error('O servidor recusou o comando (erro '+(r?r.status:'sem resposta')+')');
     toast('Comando enviado. Aguardando o aparelho...');
     let respondeu=false, smsFoi=false;
-    for(let i=0;i<20 && !respondeu;i++){
+    /* 01/12/2026 (técnico: "depois de bloquear o botão trava; só saindo do app para desbloquear"): com internet fraca cada
+       consulta podia levar até 20 s e a espera (20 voltas) passava de vários minutos com os botões travados. Agora a espera
+       tem teto de 40 s de relógio e cada consulta espera no máximo 4 s. */
+    const _fimEspera=Date.now()+40000;
+    for(let i=0;i<20 && !respondeu && Date.now()<_fimEspera;i++){
       await sleep(2000);
-      buscando=false; await buscarSeguro();
+      buscando=false; await Promise.race([buscarSeguro(),sleep(4000)]);
       if(v.posId!==posAntes && v.result){
         respondeu=true;
         const rel=relayDaResposta(v.result); /* 13/10/2026: alguns J16 respondem "RELAY=1"/"Relay:0" em vez de "Success" */
@@ -4298,8 +4302,8 @@ $('cmdOk').onclick=async ()=>{
     else toast(e.message && e.message!=='Failed to fetch' ? e.message : 'Não consegui falar com o servidor.');
   }
   cmdAndamento=false;
-  $('btnBlock').textContent='Bloquear'; $('btnUnblock').textContent='Desbloquear';
-  atualizar();
+  try{ $('btnBlock').textContent='Bloquear'; $('btnUnblock').textContent='Desbloquear' }catch(e){}
+  try{ atualizar() }catch(e){}
 };
 
 /* ===== DESBLOQUEIO GARANTIDO (Firebase: rastreamento-desbloqueio.js) =====
