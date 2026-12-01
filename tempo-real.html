@@ -8419,9 +8419,9 @@ function icoEstrela(u,fm){
 function desenharClientes(fundo){
   if(fundo && $('aList').querySelector('details.cli.selmode')) return; /* 16/10/2026 (revisão): carga de fundo não apaga a seleção do "desvincular vários" */
   const todos=usuarios.filter(u=>!u.administrator);
-  const q=$('aSearch').value.trim().toLowerCase(), qn=soNum(q);
+  const q=semAcentoAt($('aSearch').value), qn=soNum(q); /* 01/12/2026 (dono): "sergio" acha "Sérgio" (sem diferença de acento) */
   const cpfDe=u=>soNum((cpfsMapa[u.id]&&cpfsMapa[u.id].cpf)||(u.attributes&&u.attributes.cpf)||'');
-  const busca=todos.filter(u=>!q||[u.name,loginDe(u)].join(' ').toLowerCase().includes(q)||(qn.length>=3&&cpfDe(u).includes(qn)));
+  const busca=todos.filter(u=>!q||semAcentoAt([u.name,loginDe(u)].join(' ')).includes(q)||(qn.length>=3&&cpfDe(u).includes(qn)));
   desenharFiltrosCli(busca,cpfDe);
   const filtro=FILTROS_CLI.find(f=>f.id===filtroCli)||FILTROS_CLI[0];
   const esperaFin=filtro.fin&&!finMapa, esperaAc=filtro.ac&&!acessosMapa;
