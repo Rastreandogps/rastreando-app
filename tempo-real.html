@@ -680,6 +680,8 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
     <input class="fld" id="ePlaca" maxlength="8" placeholder="ABC1D23 ou ABC-1234" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
     <label class="flbl" for="eImei">IMEI (15 números)</label>
     <div class="fldscan"><input class="fld" id="eImei" inputmode="numeric" autocomplete="off"><button type="button" id="eScan" aria-label="Escanear o código do IMEI com a câmera" title="Escanear com a câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg></button></div>
+    <label class="flbl" for="eFone">Número do chip (com DDD)</label>
+    <input class="fld" id="eFone" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="off">
     <label class="flbl" for="eTipo">Tipo de aparelho</label>
     <select class="fld" id="eTipo"><option value="">Automático (pelo IMEI)</option><option value="rastreador">Rastreador</option><option value="tag">Tag (K-TAG)</option></select>
     <!-- 26/10/2026 (pedido do dono): bloqueio marcado veículo por veículo, só pelo administrador -->
@@ -687,8 +689,6 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
     <label class="flbl">Ícone no mapa</label>
     <div class="icpick" id="eIcone"></div>
     <div class="iccores" id="eIcCor"></div>
-    <label class="flbl" for="eFone">Número do chip (com DDD)</label>
-    <input class="fld" id="eFone" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="off">
     <label class="flbl" for="eBuscaCli">Clientes que veem este equipamento</label>
     <input class="fld" id="eBuscaCli" type="search" placeholder="Buscar cliente pelo nome ou login" autocomplete="off" autocapitalize="none" style="margin-bottom:6px">
     <div class="eclis" id="eClis"></div>
