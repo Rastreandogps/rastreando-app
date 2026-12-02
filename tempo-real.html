@@ -4068,7 +4068,7 @@ function escolherVeiculo(v,irMapa){
     v.visivel=true; aplicarVisibilidade(); selId=v.id; semPosId=null; recolhido=false;
     sincronizarChecks(); atualizarContagem();
     if(irMapa) irPara('Mapa');
-    setSeguir(false); atualizar(); try{ centralizar(v.pos) }catch(e){} /* 14/10/2026: centraliza uma vez, mapa livre */
+    setSeguir(false); atualizar(); try{ if(map.getZoom()<15) map.setView(v.pos,16,{animate:false}); centralizar(v.pos) }catch(e){} /* 14/10/2026: centraliza uma vez, mapa livre. 02/12/2026 (dono): mapa muito longe (zoom < 15) aproxima para 16 */
   } else {
     v.visivel=true; selId=v.id; semPosId=v.id; recolhido=false;
     setSeguir(false);
