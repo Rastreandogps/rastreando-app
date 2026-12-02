@@ -10700,10 +10700,19 @@ async function ativarPush(){
     if(!reg) reg=await navigator.serviceWorker.register('sw.js');
     await navigator.serviceWorker.ready;
     const k=await fnAl('alertasChave');
-    let sub=await reg.pushManager.getSubscription();
+    let sub=await reg.pushManager.getSubscription(); const subNova=!sub;
     if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uParaBytes(k.publica)});
     await fnAl('alertasInscrever',{sub:sub.toJSON(),ua:navigator.userAgent});
-    toast('Notificações ativadas! Deve chegar uma mensagem de confirmação.',6000);
+    /* 02/12/2026 (dono): ao ATIVAR as notificações (1ª vez neste aparelho), o alerta de IGNIÇÃO já liga em todos os veículos do cliente
+       (rastreadores; tag não tem ignição). Quem não quiser em algum veículo desliga a chavinha. Administrador não (tem a frota toda). */
+    let ligou=0;
+    if(subNova && !ehAdmin){ try{
+      const ign=(alCfg&&alCfg.ign)||{};
+      for(const v of veiculos.slice(0,30)){ if(ign[String(v.id)]) continue; try{ if(ehTag(v.raw||v)) continue }catch(e){}
+        try{ const j=await fnAl('alertasIgnicao',{deviceId:+v.id,ligado:true}); alCfg=j.cfg||alCfg; ligou++ }catch(e){} }
+      if(ligou) desenharIgn();
+    }catch(e){} }
+    toast('Notificações ativadas!'+(ligou?' Alerta de ignição ligado em '+(ligou===1?'1 veículo':ligou+' veículos')+'.':'')+' Deve chegar uma mensagem de confirmação.',6500);
   }catch(e){ toast('Não consegui ativar: '+(e.message||'erro'),6000) }
   desenharPush();
 }
