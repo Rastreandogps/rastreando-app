@@ -4767,6 +4767,7 @@ const SMS_CARD=[
   {t:'imediato',nome:'Bloq. imediato',desc:'Corta em qualquer velocidade',cls:'alerta'},
   {t:'fabrica',nome:'Fábrica',desc:'Volta ao padrão de fábrica',cls:'aviso'},
   {t:'nob',nome:'Plataforma NOB',desc:'Transfere o aparelho para a NOB',cls:'aviso'}, /* 14/10/2026 (pedido do dono) */
+  {t:'marcio',nome:'Plataforma Márcio',desc:'Transfere o aparelho para o Márcio',cls:'aviso'}, /* 04/12/2026 (pedido do dono) */
   {t:'gpsOn',nome:'GPS desliga c/ ignição',desc:'Ativar a economia da bateria',cls:''}, /* 14/10/2026 (pedido do dono) */
   {t:'gpsOff',nome:'GPS sempre ligado',desc:'Desativar a economia do GPS',cls:''},
   {t:'tensao',nome:'Tensão da bateria',desc:'Faz o rastreador mandar a voltagem do veículo',cls:''}, /* 16/11/2026 (pedido do dono) */
@@ -4778,14 +4779,14 @@ function abrirCartaoSms(){
   $('smsVeic').textContent=v.nome;
   $('smsFone').className='smsfone'+(tem?'':' sem');
   $('smsFone').innerHTML = tem ? 'Chip <b>'+esc(fmtFone(v.fone))+'</b>' : 'Este equipamento não tem número de chip cadastrado. Cadastre em Admin > Equipamentos para poder mandar SMS.';
-  $('smsGrid').innerHTML = SMS_CARD.map(c=>'<button type="button" class="smsopt '+c.cls+'" data-t="'+c.t+'"'+(tem?'':' disabled')+'><span class="smsic">'+IC[c.t]+'</span><span class="smstx"><b>'+c.nome+'</b><small>'+c.desc+'</small></span></button>').join('');
+  $('smsGrid').innerHTML = SMS_CARD.map(c=>'<button type="button" class="smsopt '+c.cls+'" data-t="'+c.t+'"'+(tem?'':' disabled')+'><span class="smsic">'+(IC[c.t]||IC.nob)+'</span><span class="smstx"><b>'+c.nome+'</b><small>'+c.desc+'</small></span></button>').join('');
   abrir('mSmsCmds');
 }
 $('smsGrid').addEventListener('click',e=>{
   const b=e.target.closest('.smsopt'); if(!b || b.disabled) return;
   const v=cartao(); if(!v) return;
   const t=b.dataset.t; fechar();
-  if(t==='reset') abrirReset(); else if(t==='catalogo') abrirCatalogoSms(); else if(t==='nob') smsPlataformaNob(v); else if(SMS_FIXOS[t]) smsTextoFixo(v,SMS_FIXOS[t]); else smsConfig(v,t);
+  if(t==='reset') abrirReset(); else if(t==='catalogo') abrirCatalogoSms(); else if(t==='nob') smsPlataformaNob(v); else if(t==='marcio') smsPlataformaNob(v,SMS_MARCIO,'Márcio'); else if(SMS_FIXOS[t]) smsTextoFixo(v,SMS_FIXOS[t]); else smsConfig(v,t);
 });
 /* 14/10/2026 (pedido do dono): manda o aparelho para a plataforma NOB (sai do nosso servidor). Vai pelo mesmo caminho do Catálogo. */
 const SMS_NOB='SERVER,0,45.55.218.97,6023,0#';
@@ -4805,13 +4806,15 @@ function smsTextoFixo(v,f){
     try{ carregarSaldo(true) }catch(e){}
   });
 }
-function smsPlataformaNob(v){
-  pedirConfirmacao('Transferir para a plataforma NOB','Enviar agora por SMS para o chip de '+v.nome+' ('+fmtFone(v.fone)+'):\n'+SMS_NOB+'\n\nAtenção: depois disso o aparelho deixa de aparecer aqui e passa a falar só com a NOB. Para voltar, use o botão IP/Porta.','Enviar SMS',async()=>{
+const SMS_MARCIO='SERVER,1,gpsweb.app,5023,0#'; /* 04/12/2026 (dono): plataforma do Márcio */
+function smsPlataformaNob(v,cmd,plat){
+  const SMS_NOB_=cmd||SMS_NOB, P=plat||'NOB';
+  pedirConfirmacao('Transferir para a plataforma '+P,'Enviar agora por SMS para o chip de '+v.nome+' ('+fmtFone(v.fone)+'):\n'+SMS_NOB_+'\n\nAtenção: depois disso o aparelho deixa de aparecer aqui e passa a falar só com '+(P==='NOB'?'a NOB':'o '+P)+'. Para voltar, use o botão IP/Porta.','Enviar SMS',async()=>{
     const r=await fetch(DESB_URL,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',
-      body:JSON.stringify({acao:'smsConfig',tipo:'catalogo',texto:SMS_NOB,token:lsGet('rg_token'),deviceId:v.id})});
+      body:JSON.stringify({acao:'smsConfig',tipo:'catalogo',texto:SMS_NOB_,token:lsGet('rg_token'),deviceId:v.id})});
     let j={}; try{ j=await r.json() }catch(e){}
     if(!r.ok) throw new Error(j.erro||('Erro '+r.status));
-    toast('SMS da plataforma NOB enviado para '+v.nome+'.',5000);
+    toast('SMS da plataforma '+P+' enviado para '+v.nome+'.',5000);
     try{ carregarSaldo(true) }catch(e){}
   },{perigo:true});
 }
