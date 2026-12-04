@@ -1030,6 +1030,8 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
     </div>
     <!-- 16/10/2026 (pedido do dono): IMEI do aparelho, só para o administrador e só nesta janela do lápis -->
     <div id="rnImeiBox" style="display:none;margin-top:8px;align-items:center;gap:8px;font-size:14px;color:var(--mut)">IMEI <b id="rnImei" style="color:var(--txt);font-size:15px;letter-spacing:.3px;user-select:all"></b><button type="button" id="rnImeiCopia" aria-label="Copiar o IMEI" title="Copiar o IMEI" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div>
+    <!-- 04/12/2026 (dono): número da linha (chip) editável, só administrador -->
+    <div id="rnChipBox" style="display:none;margin-top:8px"><label class="flbl" for="rnChip">Chip (número da linha)</label><input class="fld" id="rnChip" maxlength="20" inputmode="tel" autocomplete="off" placeholder="Ex.: (11) 92226-0491"></div>
     <!-- 24/11/2026 (dono): no administrador, no lugar de Motorista e Dono, os CLIENTES do veículo com Desvincular e Vincular -->
     <div id="rnCliBox" style="display:none;margin-top:10px">
       <h3 style="font-size:15px;margin-bottom:6px">Clientes deste veículo</h3>
@@ -4937,6 +4939,7 @@ $('btnRenome').onclick=e=>{
   $('rnPlacaMapa').checked=!!v.placaMapa; $('rnPlacaMapa').dataset.ini=v.placaMapa?'1':'';
   $('rnMotBox').style.display=(podeMot&&!ehAdmin)?'':'none'; /* 24/11/2026 (dono): administrador não usa Motorista nem Dono */
   const m=motLer(v.id)||{}; $('rnMotNome').value=m.nome||''; $('rnMotFone').value=fmtWpp(m.fone||'');
+  $('rnChipBox').style.display=ehAdmin?'':'none'; $('rnChip').value=ehAdmin&&soDigitos(v.fone)?fmtFone(v.fone):''; $('rnChip').dataset.ini=ehAdmin?sem55(v.fone):''; /* 04/12/2026 */
   $('rnImeiBox').style.display=(ehAdmin&&v.imei)?'flex':'none'; $('rnImei').textContent=ehAdmin?(v.imei||''):''; /* 16/10/2026 */
   $('rnWppBox').style.display='none'; rnCliAbrir(ehAdmin?v:null); $('rnWpp').value=ehAdmin?fmtWpp(v.wppVeic||''):''; $('rnWpp').dataset.ini=$('rnWpp').value; /* 18/10/2026 */
   $('rnDono').value=ehAdmin?(v.retDono||''):''; $('rnDono').dataset.ini=$('rnDono').value; /* 19/10/2026 */
@@ -5000,6 +5003,18 @@ function salvarMotorista(v){
   lsJset('rg_mot_'+v.id,novo); if(!novo) lsSet('rg_mot_'+v.id,'null');
   lsSet('rg_mot_sujo_'+v.id,'1'); vcEnviar(v.id); motLinha(v); return true;
 }
+/* 04/12/2026 (dono): salva o chip editado na janela do lápis (só administrador). Devolve true se mudou. */
+async function salvarChip(v){
+  if(!ehAdmin || $('rnChipBox').style.display==='none') return false;
+  const novo=sem55($('rnChip').value);
+  if(novo===($('rnChip').dataset.ini||'')) return false;
+  if(novo && !(novo.length===10||novo.length===11)) throw new Error('Chip inválido: use DDD + número (10 ou 11 números).');
+  const outro=novo && veiculos.find(x=>x.id!==v.id && soDigitos(x.fone) && sem55(x.fone).slice(-8)===novo.slice(-8));
+  if(outro) throw new Error('Esse chip já está no "'+outro.nome+'". Tire de lá primeiro.');
+  const r=await api('/api/devices/'+v.id,{method:'PUT',headers:JSONH,body:JSON.stringify(Object.assign({},v.raw,{phone:novo}))});
+  if(!r.ok) throw new Error('O servidor não aceitou o chip (erro '+r.status+').');
+  v.fone=novo; if(v.raw) v.raw.phone=novo; $('rnChip').dataset.ini=novo; return true;
+}
 $('rnOk').onclick=async()=>{
   const v=cartao(); if(!v) return;
   const podeNome=$('rnNome').style.display!=='none';
@@ -5009,8 +5024,9 @@ $('rnOk').onclick=async()=>{
   if(mudouPlaca && placa && placa.replace(/-/g,'').length<4){ $('rnErro').textContent='Placa inválida.'; return }
   const placaMapa=podeNome?$('rnPlacaMapa').checked:null, mudouPlMapa=placaMapa!==null && placaMapa!==!!$('rnPlacaMapa').dataset.ini;
   $('rnOk').disabled=true;
+  let mudouChip=false; try{ mudouChip=await salvarChip(v) }catch(e){ if(!e.sessao){ $('rnErro').textContent=e.message||'Não consegui salvar o chip.'; $('rnOk').disabled=false } return }
   if(nome===v.nome && !mudouPlaca && !mudouPlMapa){
-    try{ const mudouMot=salvarMotorista(v); const mudouW=await salvarWppVeic(v); const mudouB=await salvarSemBloq(v); const mudou=await salvarOdometro(v); fechar(); toast(mudou?'Odômetro ajustado.':(mudouB?(v.semBloq?'Marcado: veículo sem bloqueio.':'Marcado: veículo com bloqueio.'):(mudouW?'WhatsApp salvo.':(mudouMot?'Motorista salvo.':'Nada mudou.')))); atualizar() }
+    try{ const mudouMot=salvarMotorista(v); const mudouW=await salvarWppVeic(v); const mudouB=await salvarSemBloq(v); const mudou=await salvarOdometro(v); fechar(); toast(mudouChip?'Chip salvo.':mudou?'Odômetro ajustado.':(mudouB?(v.semBloq?'Marcado: veículo sem bloqueio.':'Marcado: veículo com bloqueio.'):(mudouW?'WhatsApp salvo.':(mudouMot?'Motorista salvo.':'Nada mudou.')))); atualizar() }
     catch(e){ if(!e.sessao){ $('rnErro').textContent=e.message||'Não consegui salvar.'; $('rnOk').disabled=false } }
     return;
   }
