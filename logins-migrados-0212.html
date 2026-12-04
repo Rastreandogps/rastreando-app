@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logins migrados 02/12</title>
+<style>
+/* VOICE: ferramenta de trabalho, rápida, sem enfeite
+   IDEA: lista de envios marcada à mão, como um caderno de entregas
+   PICTURE: a própria lista de clientes com botões grandes
+   COLOUR and TYPE: branco, preto, verde WhatsApp só no botão; Figtree
+   LAYOUT: uma coluna, um cartão por cliente, contador no topo */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#eef0f3);--mut:light-dark(#5b6168,#9aa3ad);--line:light-dark(#e4e6e9,#262c34);--card:light-dark(#f6f7f8,#161b22);--wa:#1a9e4b;--ok:light-dark(#e7f6ec,#12301e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:20px max(4vw,14px) 48px}
+h1{font-size:32px;line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 16px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.cont{font-weight:700}
+.prog{flex:1 1 160px;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--wa);width:0;transition:width .3s}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card.feito{background:var(--ok);border-color:var(--wa)}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.nome{font-weight:700;font-size:17px}
+.num{color:var(--mut);white-space:nowrap;font-size:14px}
+.login{margin:4px 0 12px;font-size:15px}
+.login b{font-family:ui-monospace,Menlo,monospace}
+.acoes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+a.btn,button{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;font:600 15px/1.2 inherit;text-decoration:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;padding:0 8px;text-align:center}
+a.wa{background:var(--wa);border-color:var(--wa);color:#fff}
+button.on{background:var(--wa);border-color:var(--wa);color:#fff}
+a:focus-visible,button:focus-visible{outline:3px solid #0a5cff;outline-offset:2px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--mut);font-size:14px}
+pre{white-space:pre-wrap;font:14px/1.45 inherit;margin:8px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.nota{color:var(--mut);font-size:13px;margin-top:18px}
+@media(max-width:420px){.acoes{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.acoes a.wa{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Logins dos migrados de hoje</h1>
+<p class="sub">10 clientes vindos da NOB em 02/12. Toque em WhatsApp, confira a mensagem e envie.</p>
+<div class="bar"><span class="cont" id="cont">0 de 10 enviados</span><div class="prog"><i id="pg"></i></div></div>
+<div id="lista"></div>
+<p class="nota">A marca de "Enviado" fica salva só neste aparelho. Senha padrão de todos: 123456.</p>
+</div>
+<script>
+{
+const C=[
+["FBRA Império do Reboque Ltda","fbraltda","5521975947868"],
+["Alairton de Souza Santos","alairtonsantos","5521968608473"],
+["Caio Leandro Silva de Lima","caiolima","5521976543180"],
+["Bruno da Conceição Almeida","brunoalmeida","5521991979968"],
+["Alex Carlos Alves de Almeida","alexalmeida","5521964364055"],
+["Carlos Alberto Ferreira Gomes","carlosgomes","5521967702001"],
+["Carlos Augusto Dias de Carvalho","carloscarvalho","5521999576848"],
+["Isaias de Jesus Souza","isaiassouza","5521980153083"],
+["Paulo Henrique dos Santos Silva","paulosilva2","5521969012458"],
+["Wagner Santos","wagnersantos","5521970938021"]
+];
+const SENHA='123456';
+const msg=l=>'\u{1F697} *Bem-vindo à Rastreando GPS!*\n\nAgora você acompanha seu veículo em tempo real, de onde estiver. \u{1F4CD}\n\n\n\u{1F464} *Login: '+l+'*\n\u{1F511} *Senha: '+SENHA+'*\n\n\n\u{1F4F2} *Instale o aplicativo no seu celular:*\nhttps://gps.rastreandogpsbr.com.br/instalar.html\n\nQualquer dúvida, é só chamar aqui. Boa viagem! \u{1F680}';
+const fone=n=>'('+n.slice(2,4)+') '+n.slice(4,9)+'-'+n.slice(9);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const K='rg_migrados_0212';
+let feitos={};
+try{feitos=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){feitos={}}
+const salvar=()=>{try{localStorage.setItem(K,JSON.stringify(feitos))}catch(e){}};
+const lista=document.getElementById('lista');
+function render(){
+  lista.innerHTML=C.map(([n,l,t])=>{
+    const f=!!feitos[l];
+    return '<div class="card'+(f?' feito':'')+'" id="c-'+esc(l)+'">'+
+      '<div class="top"><span class="nome">'+esc(n)+'</span><span class="num">'+esc(fone(t))+'</span></div>'+
+      '<div class="login">Login: <b>'+esc(l)+'</b></div>'+
+      '<div class="acoes">'+
+        '<a class="btn wa" href="https://api.whatsapp.com/send?phone='+esc(t)+'&amp;text='+encodeURIComponent(msg(l))+'" target="_blank" rel="noopener" data-l="'+esc(l)+'">WhatsApp</a>'+
+        '<button type="button" data-copiar="'+esc(l)+'">Copiar</button>'+
+        '<button type="button" class="'+(f?'on':'')+'" data-marcar="'+esc(l)+'">'+(f?'Enviado ✓':'Marcar')+'</button>'+
+      '</div>'+
+      '<details><summary>Ver mensagem</summary><pre>'+esc(msg(l))+'</pre></details>'+
+    '</div>';
+  }).join('');
+  const q=C.filter(c=>feitos[c[1]]).length;
+  document.getElementById('cont').textContent=q+' de '+C.length+' enviados';
+  document.getElementById('pg').style.width=(q/C.length*100)+'%';
+}
+lista.addEventListener('click',async ev=>{
+  const a=ev.target.closest('a.wa');
+  if(a){feitos[a.dataset.l]=true;salvar();setTimeout(render,300);return;}
+  const cp=ev.target.closest('[data-copiar]');
+  if(cp){
+    const l=cp.dataset.copiar;
+    try{await navigator.clipboard.writeText(msg(l));cp.textContent='Copiado ✓'}catch(e){cp.textContent='Use "Ver mensagem"'}
+    setTimeout(()=>{cp.textContent='Copiar'},1800);return;
+  }
+  const mk=ev.target.closest('[data-marcar]');
+  if(mk){const l=mk.dataset.marcar;if(feitos[l])delete feitos[l];else feitos[l]=true;salvar();render();}
+});
+render();
+}
+</script>
+</body>
+</html>

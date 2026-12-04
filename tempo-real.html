@@ -4037,7 +4037,7 @@ function aplicarVisibilidade(){
     else if(map.hasLayer(v.marker)) map.removeLayer(v.marker);
   });
   const vs=comPos();
-  if(vs.length && !ativo()) selId=vs[0].id;
+  if(vs.length && !cartao()) selId=vs[0].id; /* 04/12/2026 (dono): aparelho SEM SINAL escolhido continua escolhido (antes, com texto na busca, voltava sozinho para um com sinal e não deixava mandar SMS) */
 }
 function mudouSelecao(){
   aplicarVisibilidade();
