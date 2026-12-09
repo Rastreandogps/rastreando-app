@@ -686,6 +686,7 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
     <select class="fld" id="eTipo"><option value="">Automático (pelo IMEI)</option><option value="rastreador">Rastreador</option><option value="tag">Tag (K-TAG)</option></select>
     <!-- 26/10/2026 (pedido do dono): bloqueio marcado veículo por veículo, só pelo administrador -->
     <label class="rnplck" style="height:auto;min-height:46px;margin:10px 0 4px;padding:10px 12px;white-space:normal;line-height:1.3"><input type="checkbox" id="eSemBloq"><span>Este veículo não tem bloqueio<br><small style="font-weight:400;color:var(--mut)">O cliente não vê o botão de bloquear neste veículo</small></span></label>
+    <label class="rnplck" style="height:auto;min-height:46px;margin:6px 0 4px;padding:10px 12px;white-space:normal;line-height:1.3"><input type="checkbox" id="ePortatil"><span>Rastreador portátil (sem ignição)<br><small style="font-weight:400;color:var(--mut)">Mostra "Parado" em vez de "Desligado"</small></span></label>
     <label class="flbl">Ícone no mapa</label>
     <div class="icpick" id="eIcone"></div>
     <div class="iccores" id="eIcCor"></div>
@@ -2919,7 +2920,7 @@ function status(v){
   if(!v.pos) return ['Aguardando sinal','st-off'];
   if(v.bloq) return ['Bloqueado','st-block'];
   if(!v.online) return ['Sem conexão','st-off'];
-  if(v.ign===false) return ['Desligado','st-off'];
+  if(v.ign===false && !v.portatil) return ['Desligado','st-off']; /* 09/12/2026: portátil mostra Parado/Em movimento */
   if(v.vel>2) return ['Em movimento','st-move'];
   return ['Parado','st-stop'];
 }
@@ -3094,6 +3095,7 @@ function mesclar(ds,ps){
     v.wppVeic = String((d.attributes&&d.attributes.whatsapp)||'').replace(/\D/g,'');
     v.pagador = Number(d.attributes && d.attributes.pagador) || 0; /* 24/11/2026 (dono): cliente DONO do veículo compartilhado (caixinha no Admin); atrasou = o veículo sai da conta dos outros */
     v.semBloq = !!(d.attributes && (d.attributes.semBloqueio===true || d.attributes.semBloqueio==='true')); /* 26/10/2026: veículo sem bloqueio (marcado pelo administrador no lápis) */
+    v.portatil = !!(d.attributes && (d.attributes.portatil===true || d.attributes.portatil==='true')) || /PORT[AÁ]TIL/i.test(d.name||''); /* 09/12/2026 (dono): portátil não tem ignição -> nunca "Desligado" */
     v.retDono = String((d.attributes&&d.attributes.retiradaDono)||''); /* 19/10/2026: dono do veículo para a retirada */ /* 18/10/2026: WhatsApp do cliente gravado no veículo (lápis do administrador) */
     v.retirado = String((d.attributes&&(d.attributes.paraRetirarEm||d.attributes.retiradoEm))||''); /* 18/10/2026: marcado "Para retirar" (menu ⋮ do administrador) */
     v.icone = veicIconeDe(d); v.iconeCor = icCorOk(d.attributes&&d.attributes.iconeCor) ? d.attributes.iconeCor : ''; /* 16/10/2026: ícone do veículo */
@@ -3521,8 +3523,8 @@ function atualizar(){
     } else cr.style.display='none';
     $('vStatus').textContent=txt; $('vStatus').className='status '+cls;
     $('sSpeed').textContent=(sp||!v.online)?'—':v.vel+' km/h'; { const semCon=sp||!v.online; /* 30/10/2026 (dono): sem conexão = não sabemos a velocidade -> dois tracinhos */ const sn=$('sSpeedN'); if(sn){ const t=semCon?'--':String(v.vel); sn.textContent=t; sn.classList.toggle('n3',t.length>=3) } const s2=$('sSpeedN2'); if(s2){ const t=semCon?'--':String(v.vel); s2.textContent=t; s2.classList.toggle('n3',t.length>=3) } } /* 29/10/2026: número dentro do velocímetro */
-    { const ig=$('vIgn'), vel=v.ign===null && typeof v.ignUlt==='boolean', iv=vel?v.ignUlt:v.ign; /* 28/10/2026 (dono): sem conexão, mostra a ÚLTIMA ignição conhecida (meio apagada) */
-      ig.className='vign '+(iv===null||iv===undefined?'nd':(iv?'on':'off'))+(vel?' velha':''); ig.title=(iv===null||iv===undefined)?'Ignição: sem informação':((iv?'Ignição ligada':'Ignição desligada')+(vel?' (última informação'+(v.ignUltEm?', '+horaAtual(v.ignUltEm):'')+')':'')); ig.setAttribute('aria-label',ig.title) }
+    { const ig=$('vIgn'), vel=v.ign===null && typeof v.ignUlt==='boolean', iv=v.portatil?null:(vel?v.ignUlt:v.ign); /* 09/12/2026: portátil não tem ignição */ /* 28/10/2026 (dono): sem conexão, mostra a ÚLTIMA ignição conhecida (meio apagada) */
+      ig.className='vign '+(iv===null||iv===undefined?'nd':(iv?'on':'off'))+(vel?' velha':''); ig.title=(iv===null||iv===undefined)?(v.portatil?'Portátil: sem ignição':'Ignição: sem informação'):((iv?'Ignição ligada':'Ignição desligada')+(vel?' (última informação'+(v.ignUltEm?', '+horaAtual(v.ignUltEm):'')+')':'')); ig.setAttribute('aria-label',ig.title) }
     try{ cbQuadro(v) }catch(e){}
     $('sBat').textContent=v.bat===null?'—':v.bat+'%';
     $('sVolt').textContent=v.volt===null?'—':v.volt.toFixed(1).replace('.',',')+' V';
@@ -3591,7 +3593,7 @@ function ladoEst(v){ /* [classe, texto curto, quando] */
   if(v.bloq) return ['blq','bloqueado',q];
   if(!v.online) return ['off','offline',q];
   if(v.vel>2) return ['mov',Math.round(v.vel)+' km/h',q];
-  if(v.ign===false) return ['par','0 km/h',q];
+  if(v.ign===false && !v.portatil) return ['par','0 km/h',q]; /* 09/12/2026 */
   return ['on','0 km/h',q];
 }
 function ladoPassa(v){
@@ -8921,6 +8923,7 @@ function abrirEquip(id){
   $('eFone').value = v ? fmtFone(v.fone) : '';
   eqIcone = v ? (v.icone||'') : ''; eqIcCor = v ? (v.iconeCor||'') : ''; icPickDesenhar(); /* 16/10/2026 */
   $('eSemBloq').checked = !!(v && v.semBloq); /* 26/10/2026 */
+  $('ePortatil').checked = !!(v && v.raw && v.raw.attributes && (v.raw.attributes.portatil===true || v.raw.attributes.portatil==='true')); /* 09/12/2026 */
   $('eTipo').value = (v && v.raw && v.raw.attributes && ['tag','rastreador'].includes(v.raw.attributes.tipoAparelho)) ? v.raw.attributes.tipoAparelho : ''; /* 16/10/2026 */
   $('eBuscaCli').value='';
   eqSel=new Set(); eqAntes=new Set(); eqPronto=!v;
@@ -9144,10 +9147,11 @@ $('eSalvar').onclick=async ()=>{
       if(placa) at.placa=placa; else delete at.placa;
       if($('eTipo').value) at.tipoAparelho=$('eTipo').value; else delete at.tipoAparelho; /* 16/10/2026 */
       if($('eSemBloq').checked) at.semBloqueio=true; else delete at.semBloqueio; /* 26/10/2026 */
+      if($('ePortatil').checked) at.portatil=true; else delete at.portatil; /* 09/12/2026 */
       if(eqIcone){ at.icone=eqIcone; if(eqIcCor) at.iconeCor=eqIcCor; else delete at.iconeCor } else { delete at.icone; delete at.iconeCor } /* 16/10/2026 */
       r=await api('/api/devices/'+editandoId,{method:'PUT',headers:JSONH,body:JSON.stringify(Object.assign({},v.raw,{name:nome,phone:fone,contact:email,attributes:at}))});
     } else {
-      r=await api('/api/devices',{method:'POST',headers:JSONH,body:JSON.stringify({name:nome,uniqueId:imei,phone:fone,contact:email,attributes:Object.assign(placa?{placa:placa}:{},$('eTipo').value?{tipoAparelho:$('eTipo').value}:{},eqIcone?{icone:eqIcone}:{},eqIcone&&eqIcCor?{iconeCor:eqIcCor}:{},$('eSemBloq').checked?{semBloqueio:true}:{},{cadastradoEm:hojeIso()})})});
+      r=await api('/api/devices',{method:'POST',headers:JSONH,body:JSON.stringify({name:nome,uniqueId:imei,phone:fone,contact:email,attributes:Object.assign(placa?{placa:placa}:{},$('eTipo').value?{tipoAparelho:$('eTipo').value}:{},eqIcone?{icone:eqIcone}:{},eqIcone&&eqIcCor?{iconeCor:eqIcCor}:{},$('eSemBloq').checked?{semBloqueio:true}:{},$('ePortatil').checked?{portatil:true}:{},{cadastradoEm:hojeIso()})})});
     }
     if(!r.ok) throw new Error(await msgErro(r,'Não foi possível salvar o equipamento'));
     const d=await r.json();
