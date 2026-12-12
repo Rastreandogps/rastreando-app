@@ -41,7 +41,7 @@ try{ if(localStorage.getItem('rg_token')||sessionStorage.getItem('rgv_rg_token')
 try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'){document.documentElement.setAttribute('data-tema',t)}}catch(e){}
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=87"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
+<link rel="stylesheet" href="app.css?v=88"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
 </head>
 <body>
 
@@ -327,7 +327,7 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
       </div>
       <div class="vcount" id="vCount"></div>
       <input class="search" id="vSearch" type="search" placeholder="Buscar veículo ou placa" autocomplete="off">
-      <div class="vfil" id="vFil" style="display:none"><button type="button" data-f="todos" class="on">Todos</button><button type="button" data-f="veic">Rastreadores</button><button type="button" data-f="tag">Tags</button></div>
+      <div class="vfil" id="vFil" style="display:none"><button type="button" data-f="todos" class="on">Todos<small></small></button><button type="button" data-f="veic">Rastreadores<small></small></button><button type="button" data-f="tag">Tags<small></small></button></div>
       <!-- 23/10/2026 (pedido do dono): SUBABAS do frotista (Translog, Veg, Light...): até 3, cada veículo em uma só; ficam no servidor -->
       <div class="vabas" id="vAbas" style="display:none"></div>
       <div class="vababar" id="vAbaBar" style="display:none">
@@ -3966,11 +3966,12 @@ function desenharLista(){
   abasDesenhar();
   const lista=veiculos.filter(v=>abaMostra(v) && (vFiltro==='todos'||(vFiltro==='tag'?v.tag:!v.tag)) && (!q||v.nome.toLowerCase().includes(q)||v.placa.toLowerCase().includes(q)||buscaCliTxt(v).includes(q)||(ehAdmin&&ladoCasa(v,q,q.replace(/\D/g,''))))); /* 28/10/2026: também pelo nome do cliente; 29/11/2026 (dono): administrador acha também pelo IMEI e pelo chip, inteiros ou só um pedaço (mesma busca do computador) */
   const naAba=!!abaAtiva();
+  try{ const nb=veiculos.filter(abaMostra), nt=nb.filter(v=>v.tag).length, fs=$('vFil').querySelectorAll('small'); [nb.length,nb.length-nt,nt].forEach((n,i)=>{ if(fs[i]) fs[i].textContent=n }) }catch(e){} /* 12/12/2026 (dono): aba mais organizada — quantidade em cada filtro */
   $('vList').innerHTML = lista.map(v=>{
     const [t,c]=status(v);
     return '<div class="vrow" data-id="'+v.id+'">'+
       '<label class="chk"><input type="checkbox"'+(v.visivel?' checked':'')+' aria-label="Mostrar '+esc(v.nome)+' no mapa"><span class="box"></span></label>'+
-      '<button class="vinfo"><div class="vn">'+esc(v.nome)+'</div><div class="vp">'+esc(v.placa)+'</div></button>'+
+      '<button class="vinfo"><span class="vav '+c+(v.tag?' tg':'')+'" aria-hidden="true"></span><span class="vtx"><div class="vn">'+esc(v.nome)+'</div>'+(v.placa?'<div class="vp">'+esc(v.placa)+'</div>':'')+'</span></button>'+
       '<span class="status sm '+c+'">'+t+'</span>'+
       (naAba?'<button type="button" class="vrem" data-rem="'+v.id+'" title="Tirar desta aba">Remover</button>':'')+'</div>';
   }).join('') || (naAba&&!q ? '<div class="vempty">Esta aba ainda não tem veículos.<span class="vabadica">Toque em <b>＋ Adicionar veículos</b> para escolher os desta empresa.</span></div>' : '<div class="vempty">Nenhum veículo encontrado.</div>');
