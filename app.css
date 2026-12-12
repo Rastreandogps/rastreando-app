@@ -3896,4 +3896,7 @@ body.foramapa #natalBox{display:none}
 /* 12/12/2026 (dono): caixinha "marcar todos" em cima da primeira; o botão de cima sai */
 #vview #vAll{display:none}
 #vview .vtop{padding-bottom:0}
-#vview .chk.vtodos{width:46px;height:40px;margin:6px 0 0 -3px;justify-self:start}
+#vview .vtodos{display:flex;align-items:center;gap:2px;margin:6px 0 0 -3px;justify-self:start;cursor:pointer}
+#vview .vtodos .chk{width:46px;height:40px}
+#vview .vtodostx{font-size:13px;font-weight:600;color:var(--mut)}
+#vview .vtop:has(#vAllCkRow[style*="none"]){padding-bottom:12px}

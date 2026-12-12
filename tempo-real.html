@@ -41,7 +41,7 @@ try{ if(localStorage.getItem('rg_token')||sessionStorage.getItem('rgv_rg_token')
 try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'){document.documentElement.setAttribute('data-tema',t)}}catch(e){}
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=90"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
+<link rel="stylesheet" href="app.css?v=91"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
 </head>
 <body>
 
@@ -336,7 +336,7 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
         <button type="button" class="vababtn ico del" data-abadel title="Apagar a aba" aria-label="Apagar a aba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
       </div>
       <!-- 12/12/2026 (dono): caixinha "marcar todos" em cima da primeira caixinha (faz o mesmo que o botão Selecionar todos) -->
-      <label class="chk vtodos" id="vAllCkRow" title="Marcar ou desmarcar todos"><input type="checkbox" id="vAllCk" aria-label="Marcar ou desmarcar todos no mapa"><span class="box"></span></label>
+      <label class="vtodos" id="vAllCkRow"><span class="chk"><input type="checkbox" id="vAllCk" aria-label="Marcar ou desmarcar todos no mapa"><span class="box"></span></span><span class="vtodostx" id="vAllTx">Selecionar todos</span></label>
     </div>
     <div class="vlist" id="vList"></div>
   </section>
@@ -3989,7 +3989,7 @@ function atualizarContagem(){
   const n=visiveis().length, tot=veiculos.filter(abaMostra).length;
   $('vCount').textContent=n+' de '+tot+' no mapa'+(abaAtiva()?' · aba '+abaAtiva().nome:'');
   $('vAll').textContent = (n===tot && n>0) ? 'Desmarcar todos' : 'Selecionar todos';
-  try{ const ck=$('vAllCk'); ck.checked=(n===tot && n>0); ck.indeterminate=(n>0 && n<tot) }catch(e){}
+  try{ const ck=$('vAllCk'); ck.checked=(n===tot && n>0); ck.indeterminate=(n>0 && n<tot); $('vAllTx').textContent=$('vAll').textContent; $('vAllCkRow').style.display=tot>1?'':'none' }catch(e){} /* com 1 veículo só, a linha some */
   abaSeloPintar(); try{ if(getComputedStyle($('atalhoBtn')).display==='none'&&veiculos.length) zoomPos(); atalhoPintar() }catch(e){} /* 06/11/2026: atalho de veículos */
   salvarVisibilidade();
   try{ ajBtnTodos() }catch(e){}
