@@ -3960,6 +3960,9 @@ window.addEventListener('resize',()=>{ clearTimeout(window._ladoT); window._lado
 document.addEventListener('DOMContentLoaded',ladoMostrar);
 [300,1200,3000].forEach(ms=>setTimeout(()=>{ const b=$('ladoBusca'); if(b && b.value){ ladoLimparAutofill(); if(!b.value) try{ ladoDesenhar() }catch(e){} } },ms)); /* o preenchimento automático do navegador chega um pouco depois de abrir */
 let vFiltro='todos';
+var vListaAtual=null; /* 12/12/2026 (dono): a caixinha "Selecionar todos" vale só para o que está aparecendo (busca/filtro/aba) */
+function vTodosPintar(){ try{ const l=vListaAtual||veiculos.filter(abaMostra), tot=l.length, n=l.filter(v=>v.visivel).length, ck=$('vAllCk');
+  ck.checked=(n===tot && n>0); ck.indeterminate=(n>0 && n<tot); $('vAllTx').textContent=((n===tot && n>0)?'Desmarcar ':'Selecionar ')+(tot<veiculos.filter(abaMostra).length?'estes '+tot:'todos'); $('vAllCkRow').style.display=tot>1?'':'none' }catch(e){} }
 function desenharLista(){
   try{ if(ladoLigado()) ladoDesenhar() }catch(e){}
   const q=$('vSearch').value.trim().toLowerCase();
@@ -3974,7 +3977,7 @@ function desenharLista(){
   const tem=temTags(); $('vFil').style.display=tem?'':'none'; if(!tem) vFiltro='todos'; /* 16/10/2026: filtro só aparece se houver tag */
   abasDesenhar();
   const lista=veiculos.filter(v=>abaMostra(v) && (vFiltro==='todos'||(vFiltro==='tag'?v.tag:!v.tag)) && (!q||v.nome.toLowerCase().includes(q)||v.placa.toLowerCase().includes(q)||buscaCliTxt(v).includes(q)||(ehAdmin&&ladoCasa(v,q,q.replace(/\D/g,''))))); /* 28/10/2026: também pelo nome do cliente; 29/11/2026 (dono): administrador acha também pelo IMEI e pelo chip, inteiros ou só um pedaço (mesma busca do computador) */
-  const naAba=!!abaAtiva();
+  const naAba=!!abaAtiva(); vListaAtual=lista; vTodosPintar();
   try{ const nb=veiculos.filter(abaMostra), nt=nb.filter(v=>v.tag).length, fs=$('vFil').querySelectorAll('small'); [nb.length,nb.length-nt,nt].forEach((n,i)=>{ if(fs[i]) fs[i].textContent=n }) }catch(e){} /* 12/12/2026 (dono): aba mais organizada — quantidade em cada filtro */
   $('vList').innerHTML = lista.map(v=>{
     const [t,c]=status(v); let dn=''; try{ dn=donoDe?donoDe(v):'' }catch(e){}
@@ -3989,7 +3992,7 @@ function atualizarContagem(){
   const n=visiveis().length, tot=veiculos.filter(abaMostra).length;
   $('vCount').textContent=n+' de '+tot+' no mapa'+(abaAtiva()?' · aba '+abaAtiva().nome:'');
   $('vAll').textContent = (n===tot && n>0) ? 'Desmarcar todos' : 'Selecionar todos';
-  try{ const ck=$('vAllCk'); ck.checked=(n===tot && n>0); ck.indeterminate=(n>0 && n<tot); $('vAllTx').textContent=$('vAll').textContent; $('vAllCkRow').style.display=tot>1?'':'none' }catch(e){} /* com 1 veículo só, a linha some */
+  vTodosPintar();
   abaSeloPintar(); try{ if(getComputedStyle($('atalhoBtn')).display==='none'&&veiculos.length) zoomPos(); atalhoPintar() }catch(e){} /* 06/11/2026: atalho de veículos */
   salvarVisibilidade();
   try{ ajBtnTodos() }catch(e){}
@@ -4092,7 +4095,7 @@ function escolherVeiculo(v,irMapa){
     atualizar();
   }
 }
-$('vAllCk').addEventListener('change',()=>{ try{ $('vAll').onclick() }catch(e){} }); /* 12/12/2026 (dono) */
+$('vAllCk').addEventListener('change',()=>{ try{ const l=vListaAtual||veiculos.filter(abaMostra), todos=l.length>0&&l.every(v=>v.visivel); l.forEach(v=>v.visivel=!todos); sincronizarChecks(); mudouSelecao() }catch(e){} }); /* 12/12/2026 (dono): só os que estão aparecendo */
 $('vAll').onclick=()=>{
   const todos = visiveis().length===veiculos.filter(abaMostra).length;
   veiculos.filter(abaMostra).forEach(v=>v.visivel=!todos);
