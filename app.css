@@ -3889,3 +3889,7 @@ body.foramapa #natalBox{display:none}
 #vview .vrow .status.sm::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 #vview .vrow .vrem{margin:0 0 0 6px}
 #vview .vempty{padding:36px 0}
+/* 12/12/2026 (dono): sem o ícone; login do cliente embaixo, discreto */
+#vview .vinfo{padding-left:2px}
+#vview .vdn{margin-top:3px;font-size:11.5px;font-weight:500;color:var(--mut);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vview .vdn::before{content:"";display:inline-block;width:11px;height:11px;margin-right:4px;vertical-align:-1px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 3.6-7 8-7s8 3 8 7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 3.6-7 8-7s8 3 8 7'/%3E%3C/svg%3E") center/contain no-repeat}

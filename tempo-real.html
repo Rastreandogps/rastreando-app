@@ -41,7 +41,7 @@ try{ if(localStorage.getItem('rg_token')||sessionStorage.getItem('rgv_rg_token')
 try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'){document.documentElement.setAttribute('data-tema',t)}}catch(e){}
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=88"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
+<link rel="stylesheet" href="app.css?v=89"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
 </head>
 <body>
 
@@ -3962,16 +3962,23 @@ function desenharLista(){
   try{ if(ladoLigado()) ladoDesenhar() }catch(e){}
   const q=$('vSearch').value.trim().toLowerCase();
   if(q) buscaCliGarantir(desenharLista);
+  /* 12/12/2026 (dono): administrador vê, discreto, o LOGIN do cliente dono de cada veículo (a lista de clientes só é buscada com a aba aberta) */
+  let donoDe=null;
+  try{ if(ehAdmin){
+    if($('vview').classList.contains('show')) buscaCliGarantir(desenharLista);
+    if(usuarios.length){ const m={}; usuarios.forEach(u=>{ if(u.administrator) return; const l=vinculos[u.id]; if(l){ const lg=loginDe(u).replace(EMAIL_FALSO,''); l.forEach(id=>{ (m[id]=m[id]||[]).push(lg) }) } });
+      donoDe=v=>{ const a=m[v.id]; if(a&&a.length) return a.join(' · '); const cs=clientesDoEquip(v); return cs.length?cs.map(u=>loginDe(u).replace(EMAIL_FALSO,'')).join(' · '):'' } }
+  } }catch(e){ donoDe=null }
   const tem=temTags(); $('vFil').style.display=tem?'':'none'; if(!tem) vFiltro='todos'; /* 16/10/2026: filtro só aparece se houver tag */
   abasDesenhar();
   const lista=veiculos.filter(v=>abaMostra(v) && (vFiltro==='todos'||(vFiltro==='tag'?v.tag:!v.tag)) && (!q||v.nome.toLowerCase().includes(q)||v.placa.toLowerCase().includes(q)||buscaCliTxt(v).includes(q)||(ehAdmin&&ladoCasa(v,q,q.replace(/\D/g,''))))); /* 28/10/2026: também pelo nome do cliente; 29/11/2026 (dono): administrador acha também pelo IMEI e pelo chip, inteiros ou só um pedaço (mesma busca do computador) */
   const naAba=!!abaAtiva();
   try{ const nb=veiculos.filter(abaMostra), nt=nb.filter(v=>v.tag).length, fs=$('vFil').querySelectorAll('small'); [nb.length,nb.length-nt,nt].forEach((n,i)=>{ if(fs[i]) fs[i].textContent=n }) }catch(e){} /* 12/12/2026 (dono): aba mais organizada — quantidade em cada filtro */
   $('vList').innerHTML = lista.map(v=>{
-    const [t,c]=status(v);
+    const [t,c]=status(v); let dn=''; try{ dn=donoDe?donoDe(v):'' }catch(e){}
     return '<div class="vrow" data-id="'+v.id+'">'+
       '<label class="chk"><input type="checkbox"'+(v.visivel?' checked':'')+' aria-label="Mostrar '+esc(v.nome)+' no mapa"><span class="box"></span></label>'+
-      '<button class="vinfo"><span class="vav '+c+(v.tag?' tg':'')+'" aria-hidden="true"></span><span class="vtx"><div class="vn">'+esc(v.nome)+'</div>'+(v.placa?'<div class="vp">'+esc(v.placa)+'</div>':'')+'</span></button>'+
+      '<button class="vinfo"><span class="vtx"><div class="vn">'+esc(v.nome)+'</div>'+(v.placa?'<div class="vp">'+esc(v.placa)+'</div>':'')+(dn?'<div class="vdn">'+esc(dn)+'</div>':'')+'</span></button>'+
       '<span class="status sm '+c+'">'+t+'</span>'+
       (naAba?'<button type="button" class="vrem" data-rem="'+v.id+'" title="Tirar desta aba">Remover</button>':'')+'</div>';
   }).join('') || (naAba&&!q ? '<div class="vempty">Esta aba ainda não tem veículos.<span class="vabadica">Toque em <b>＋ Adicionar veículos</b> para escolher os desta empresa.</span></div>' : '<div class="vempty">Nenhum veículo encontrado.</div>');
@@ -6745,7 +6752,7 @@ function irPara(tab){
   if(tab==='Mapa' && GM_PENDENTE){ GM_PENDENTE=false; setTimeout(()=>{ try{ mapaGoogleLigar() }catch(e){} },0) }
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   document.body.classList.toggle('foramapa',tab!=='Mapa'&&tab!=='Histórico'); /* 26/10/2026: sem o crédito do mapa (© OpenStreetMap / logo Google) por cima das outras abas */
-  $('vview').classList.toggle('show',tab==='Veículos');
+  $('vview').classList.toggle('show',tab==='Veículos'); try{ if(tab==='Veículos'&&ehAdmin) desenharLista() }catch(e){} /* 12/12/2026 (dono): login do cliente embaixo do veículo */
   $('aview').classList.toggle('show',tab==='Admin');
   $('fview').classList.toggle('show',tab==='Faturas');
   $('maisview').classList.toggle('show',tab==='Mais');
