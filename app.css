@@ -2687,6 +2687,9 @@ nav button.on .nemo.txt{color:var(--red2)}
 #aview .ficha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-top:14px;padding:12px;border-radius:14px;background:var(--card2)}
 #aview .fi{display:flex;flex-direction:column;gap:3px;min-width:0}
 #aview .fi.largo{grid-column:span 2}
+#aview .fi.cheio{grid-column:1/-1}
+#aview .aplist{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;min-width:0}
+#aview .apit{font-size:12.5px;font-weight:600;min-width:0;max-width:100%;overflow-wrap:anywhere} /* 19/12/2026: aparelhos na conta */
 @media (min-width:560px){#aview .ficha{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #aview .fl{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 #aview .fv{font-size:13.5px;font-weight:600;color:var(--txt);overflow-wrap:anywhere}

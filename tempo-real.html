@@ -41,7 +41,7 @@ try{ if(localStorage.getItem('rg_token')||sessionStorage.getItem('rgv_rg_token')
 try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'){document.documentElement.setAttribute('data-tema',t)}}catch(e){}
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=91"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
+<link rel="stylesheet" href="app.css?v=92"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
 </head>
 <body>
 
@@ -7893,7 +7893,26 @@ function registrarAcesso(){
   try{ if(localStorage.getItem('rg_aparelho_dono')==='1') return }catch(e){} /* 04/11/2026 (dono): celular onde o administrador já entrou não conta acesso de cliente (nem o selo Instalado) */
   const t=lsGet('rg_token'); if(!t) return;
   fetch(DESB_URL,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',
-    body:JSON.stringify({acao:'acesso',token:t,disp:dispAtual(),inst:instalado()})}).catch(()=>{}); /* 04/11/2026: conta se está instalado ou no navegador */
+    body:JSON.stringify({acao:'acesso',token:t,disp:dispAtual(),inst:instalado(),ap:apId(),mod:apModelo})}).catch(()=>{}); /* 04/11/2026: conta se está instalado ou no navegador · 19/12/2026: código do aparelho (quantos aparelhos usam a conta) */
+}
+/* 19/12/2026 (dono): APARELHOS NA CONTA. Cada aparelho ganha um código próprio, guardado nele; o servidor conta quantos
+   aparelhos diferentes abriram a conta. Limpar os dados do navegador (ou abrir pelo Safari E pelo ícone no iPhone) conta como outro. */
+function apId(){
+  try{ let k=localStorage.getItem('rg_ap_id');
+    if(!/^[a-z0-9]{8,24}$/.test(k||'')){ k=''; const c='abcdefghijklmnopqrstuvwxyz0123456789'; const r=new Uint8Array(16); (window.crypto||window.msCrypto).getRandomValues(r); r.forEach(b=>{ k+=c[b%36] }); localStorage.setItem('rg_ap_id',k) }
+    return k }catch(e){ return '' }
+}
+let apModelo='';
+(function(){ try{
+  const ua=navigator.userAgent||''; const m=ua.match(/Android [\d.]+; ([^;)]+)/); if(m && m[1].trim().length>1 && !/^(K|wv)$/i.test(m[1].trim())) apModelo=m[1].trim().slice(0,40);
+  if(navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) navigator.userAgentData.getHighEntropyValues(['model']).then(x=>{ if(x && x.model) apModelo=String(x.model).slice(0,40) }).catch(()=>{});
+}catch(e){} })();
+function valorAparelhos(u){
+  if(!acessosMapa) return '<span class="fmut">carregando...</span>';
+  const a=acessosMapa[u.id], l=(a&&a.aps)||[];
+  if(!l.length) return '<span class="fmut">'+(a&&a.ultimoMs?'ainda sem contagem (conta quando o cliente abrir o app de novo)':'nenhum ainda')+'</span>';
+  return '<b>'+l.length+(l.length===1?' aparelho':' aparelhos')+'</b> <span class="fmut">nos últimos 30 dias</span>'+
+    '<span class="aplist">'+l.slice(0,6).map(x=>'<span class="apit">'+(x.disp==='computador'?'💻':'📱')+' '+esc((NOME_DISP[x.disp]||'Aparelho')+(x.mod?' '+x.mod:''))+' <span class="fmut">· '+haQuanto(x.t)+(x.inst?' · instalado':'')+'</span></span>').join('')+(l.length>6?'<span class="apit fmut">+'+(l.length-6)+'</span>':'')+'</span>';
 }
 function registrarBloqueio(v){
   const t=lsGet('rg_token'); if(!t||!v) return;
@@ -8487,6 +8506,7 @@ function desenharClientes(fundo){
           '<div class="fi"><span class="fl">Acesso</span><span class="fv"><button type="button" class="pill pbtn '+(u.disabled?'bd-mal':'bd-ok')+'" data-a="bloq" data-u="'+u.id+'" title="'+(u.disabled?'Toque para reativar o acesso':'Toque para desativar o acesso')+'">'+(u.disabled?'Desativado':'Ativo')+' <span class="ptroca">⇄</span></button>'+(validadeDe(u)?'<span class="fval'+(validadeDe(u)<Date.now()?' venc':'')+'">'+(validadeDe(u)<Date.now()?'venceu em ':'válido até ')+esc(txtValidade(validadeDe(u)))+'</span>':'')+'<button type="button" class="flink" data-a="perm" data-u="'+u.id+'" title="O que este cliente pode usar no app e até quando">'+ICO_ENGR+'Permissões</button></span></div>'+
           '<div class="fi"><span class="fl">Financeiro</span><span class="fv"><span class="pill '+(fin.c||'neutro')+'">'+esc(fin.t)+'</span><button type="button" class="asbtn" data-a="assin" data-u="'+u.id+'" aria-label="Mensalidade no Asaas" title="Mensalidade: somar veículo ou tag na assinatura do Asaas"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14.5 10.5h-3a1.5 1.5 0 000 3h1.5a1.5 1.5 0 010 3H9.5M12 9v1.5M12 16.5V18"/></svg></button>'+(fm&&(fm.confiancaUsada||fm.nivel==='confianca')?'<button type="button" class="flink" data-a="zerar" data-u="'+u.id+'" title="Devolve ao cliente o direito de usar o Já paguei de novo">Zerar confiança</button>':'')+'</span></div>'+
           '<div class="fi largo"><span class="fl">Último acesso</span><span class="fv">'+valorAcesso(u)+'</span></div>'+
+          '<div class="fi cheio"><span class="fl">Aparelhos na conta</span><span class="fv">'+valorAparelhos(u)+'</span></div>'+ /* 19/12/2026 (dono): quantos aparelhos diferentes abrem esta conta */
         '</div>'+
         '<div class="vchips'+(ap.length>2&&!chipsAb[u.id]?' vfech':'')+'"><span class="qtd"'+(ap.length>2?' data-a="vchtog" data-u="'+u.id+'" title="Mostrar/esconder os veículos"':'')+'>'+ap.length+(ap.length===1?' veículo':' veículos')+' <span class="qseta">▾</span></span>'+
           ap.map(v=>'<span class="vchip qnomes" data-a="chipsel" data-u="'+u.id+'" data-d="'+v.id+'">'+esc(v.nome)+(v.placa?' <small>'+esc(v.placa)+'</small>':'')+'<button type="button" class="vchx" data-a="desvchip" data-u="'+u.id+'" data-d="'+v.id+'" aria-label="Desvincular '+esc(v.nome)+'" title="Desvincular este veículo">×</button></span>').join('')+
