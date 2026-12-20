@@ -10722,9 +10722,27 @@ setInterval(()=>{ if(document.visibilityState==='visible' && auth) carregarAlert
 /* ----- notificações no celular ----- */
 const ehIos=/iPhone|iPad|iPod/.test(navigator.userAgent);
 const instalado=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const pushSuportado=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+/* 20/12/2026: APP DA LOJA (Android, Capacitor). Dentro dele a notificação é NATIVA (FCM); no navegador/atalho nada muda. */
+const pushNativo=()=>{ try{ return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.PushNotifications) }catch(e){ return false } };
+const NPUSH=()=>Capacitor.Plugins.PushNotifications;
+const fcmDono=()=>String(lsGet('rg_email')||'').trim().toLowerCase(); /* de quem é a inscrição deste celular (login) */
+async function permNativa(){ try{ const r=await NPUSH().checkPermissions(); return r.receive==='granted'?'granted':(r.receive==='denied'?'denied':'default') }catch(e){ return 'default' } }
+function fcmRegistrar(){ /* pede o "endereço" deste celular ao Google (token FCM) */
+  return new Promise((ok,erro)=>{
+    let fim=false, ls=[]; const soltar=()=>ls.forEach(l=>{ try{ l&&l.remove&&l.remove() }catch(e){} });
+    const tm=setTimeout(()=>{ if(!fim){ fim=true; soltar(); erro(new Error('o celular não respondeu, tente de novo')) } },20000);
+    Promise.all([
+      NPUSH().addListener('registration',x=>{ if(fim) return; fim=true; clearTimeout(tm); soltar(); ok(String(x.value||'')) }),
+      NPUSH().addListener('registrationError',x=>{ if(fim) return; fim=true; clearTimeout(tm); soltar(); erro(new Error((x&&x.error)||'erro no registro')) })
+    ]).then(l=>{ ls=l; return NPUSH().register() }).catch(e=>{ if(!fim){ fim=true; clearTimeout(tm); soltar(); erro(e) } });
+  });
+}
+if(pushNativo()){ try{ NPUSH().addListener('pushNotificationActionPerformed',()=>{ try{ irPara('Alertas') }catch(e){ location.hash='#alertas' } }) }catch(e){} }
+const pushSuportado=()=>pushNativo()||(('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window));
 function b64uParaBytes(b){ const p='='.repeat((4-b.length%4)%4), s=atob((b+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(s,c=>c.charCodeAt(0)) }
 async function inscricaoAtual(){
+  if(pushNativo()){ const t=lsGet('rg_fcm'); if(!t || lsGet('rg_fcm_u')!==fcmDono()) return null;
+    return { endpoint:'fcm:'+t, unsubscribe:async()=>{ try{ localStorage.removeItem('rg_fcm'); localStorage.removeItem('rg_fcm_u') }catch(e){} } } }
   if(!pushSuportado()) return null;
   try{ const reg=await navigator.serviceWorker.getRegistration(); return reg ? await reg.pushManager.getSubscription() : null }catch(e){ return null }
 }
@@ -10734,7 +10752,7 @@ async function desenharPush(){
     box.innerHTML='<div class="tt">Notificações no celular</div><div class="tx">No iPhone, os alertas só chegam com o app instalado na tela de início (e iOS 16.4 ou mais novo).</div><div class="bts"><a class="mini" href="instalar.html">Como instalar</a></div>'; return;
   }
   if(!pushSuportado()){ box.innerHTML='<div class="tt">Notificações no celular</div><div class="tx">Este navegador não aceita notificações. No Android use o Chrome; no iPhone, instale o app na tela de início.</div>'; return }
-  const sub=await inscricaoAtual(), perm=Notification.permission;
+  const sub=await inscricaoAtual(), perm=pushNativo()?await permNativa():Notification.permission;
   if(perm==='denied'){ box.innerHTML='<div class="tt">Notificações bloqueadas</div><div class="tx">Você bloqueou as notificações deste app. Para liberar, abra as configurações do celular (ou do navegador), procure Notificações e permita para o Rastreando GPS.</div>'; return }
   if(sub && perm==='granted'){
     box.className='alpush';
@@ -10753,6 +10771,17 @@ async function desenharPush(){
 }
 async function ativarPush(){
   const b=$('alAtivar'); if(b){ b.disabled=true; b.textContent='Ativando...' }
+  if(pushNativo()){
+    try{
+      let pm=await permNativa(); if(pm!=='granted'){ const r=await NPUSH().requestPermissions(); pm=r.receive==='granted'?'granted':'denied' }
+      if(pm!=='granted'){ toast('Sem permissão, os alertas não chegam no celular.',5000); desenharPush(); return }
+      const tk=await fcmRegistrar(); if(!tk) throw new Error('sem endereço do celular');
+      await fnAl('alertasInscrever',{sub:{fcm:tk},ua:navigator.userAgent});
+      lsSet('rg_fcm',tk); lsSet('rg_fcm_u',fcmDono());
+      toast('Notificações ativadas! Deve chegar uma mensagem de confirmação.',6000);
+    }catch(e){ toast('Não consegui ativar: '+(e.message||'erro'),6000) }
+    desenharPush(); return;
+  }
   try{
     const perm=await Notification.requestPermission();
     if(perm!=='granted'){ toast('Sem permissão, os alertas não chegam no celular.',5000); desenharPush(); return }
