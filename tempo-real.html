@@ -2496,7 +2496,7 @@ function criarMarcador(v){
 /* ===== GRUPOS: veículos muito juntos no mapa viram uma bolinha com o número (12/10/2026, pedido do dono) =====
    Só mexe no desenho: os marcadores continuam no mapa (a animação e o resto do app não mudam); os do grupo ficam escondidos.
    Tocar na bolinha abre os veículos em volta (com uma linha até o lugar); tocar num deles escolhe o veículo; tocar no mapa fecha. */
-const GRP_PX=34, GRP_ABRIR_MAX=10;
+const GRP_PX=34, GRP_ABRIR_MAX=10, GRP_PROT=20; /* 20/12/2026: com o juntar DESLIGADO, pilhas com mais de GRP_PROT veículos no mesmo ponto continuam juntas (400+ nomes empilhados travavam o celular) */
 let grpLigado=lsGet('rg_grupo')!=='0';   /* botão da coluna do mapa: ligado = junta; desligado = nunca junta (lembrado no aparelho) */
 function grpBotao(){ const b=$('btnGrupo'); if(!b) return; b.classList.toggle('active',grpLigado); b.setAttribute('aria-pressed',grpLigado?'true':'false'); b.title=grpLigado?'Juntar veículos próximos (ligado)':'Juntar veículos próximos (desligado)' }
 const grp={camada:L.layerGroup().addTo(map), linhas:L.layerGroup().addTo(map), mk:new Map(), aberto:null, t:0};
@@ -2529,11 +2529,11 @@ function grpEspalhar(){
 function agruparAgora(){
   grp.t=Date.now();
   const hist=document.body.classList.contains('hist-on');
-  const vs=(hist||!grpLigado)?[]:grpMembrosVisiveis();
+  const prot=!hist&&!grpLigado; let vs=hist?[]:grpMembrosVisiveis(); if(prot && vs.length<=GRP_PROT) vs=[];
   /* junta por proximidade na tela (grade de células para continuar rápido com muitos veículos) */
   const pts=vs.map(v=>({v,p:map.latLngToContainerPoint(v.pos)})), cel=new Map(), key=(x,y)=>x+'|'+y;
   pts.forEach((o,i)=>{ const k=key(Math.floor(o.p.x/GRP_PX),Math.floor(o.p.y/GRP_PX)); if(!cel.has(k)) cel.set(k,[]); cel.get(k).push(i) });
-  const usado=new Array(pts.length).fill(false), grupos=[];
+  const usado=new Array(pts.length).fill(false); let grupos=[];
   pts.forEach((o,i)=>{
     if(usado[i]) return; usado[i]=true; const g=[i];
     for(let q=0;q<g.length;q++){
@@ -2544,6 +2544,7 @@ function agruparAgora(){
     }
     if(g.length>1) grupos.push(g.map(j=>pts[j].v));
   });
+  if(prot) grupos=grupos.filter(g=>g.length>GRP_PROT);
   /* o grupo aberto continua aberto enquanto os mesmos veículos estiverem juntos */
   if(grp.aberto){
     const ainda=grupos.find(g=>g.length===grp.aberto.ids.length && g.every(v=>grp.aberto.ids.includes(v.id)));
@@ -2578,7 +2579,7 @@ $('btnGrupo').onclick=()=>{
   grpLigado=!grpLigado; lsSet('rg_grupo',grpLigado?'1':'0'); grpBotao();
   if(!grpLigado) grpFechar();
   agruparAgora();
-  toast(grpLigado?'Juntar veículos próximos: ligado. Toque no número para ver os veículos.':'Juntar veículos próximos: desligado.');
+  toast(grpLigado?'Juntar veículos próximos: ligado. Toque no número para ver os veículos.':((grp.ultimos||[]).length?'Juntar veículos próximos: desligado. Onde há mais de '+GRP_PROT+' no mesmo ponto, aproxime o mapa para separar.':'Juntar veículos próximos: desligado.'));
 };
 map.on('zoomstart',()=>{ if(grp.aberto){ grp.aberto=null; grp.linhas.clearLayers(); veiculos.forEach(v=>{ const el=v.marker&&v.marker.getElement&&v.marker.getElement(); if(el){ el.classList.remove('grpabre'); el.style.translate='' } }) } });
 map.on('click',()=>grpFechar());
