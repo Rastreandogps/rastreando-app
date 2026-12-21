@@ -11483,6 +11483,7 @@ $('lform').addEventListener('submit',async e=>{
     verificarBloqueio();
     registrarAcesso();
     bioBotao(); setTimeout(bioOferecer,1500);
+    setTimeout(()=>{ try{ pushAutoNativo() }catch(e){} },600); /* 20/12/2026: app da loja pede a notificação logo depois do login pela senha */
     await buscarSeguro();
   }catch(err){
     $('lErr').textContent = (err instanceof TypeError)
