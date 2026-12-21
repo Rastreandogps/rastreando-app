@@ -10737,6 +10737,21 @@ function fcmRegistrar(){ /* pede o "endereço" deste celular ao Google (token FC
     ]).then(l=>{ ls=l; return NPUSH().register() }).catch(e=>{ if(!fim){ fim=true; clearTimeout(tm); soltar(); erro(e) } });
   });
 }
+async function pushAutoNativo(){ /* uma vez por login neste celular; depois, só pela aba Alertas */
+  try{ if(!pushNativo() || !auth || VER.on) return; const k='rg_fcm_auto_'+fcmDono(); if(lsGet(k) || await inscricaoAtual()) return; lsSet(k,'1'); await ativarPush() }catch(e){}
+}
+/* botão VOLTAR do celular no app da loja: fecha a janela aberta; fora do mapa, volta ao mapa; no mapa, minimiza o app */
+(function(){ try{
+  if(!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.App)) return;
+  const APP=Capacitor.Plugins.App;
+  APP.addListener('backButton',()=>{ try{
+    if($('bioLock').classList.contains('show') || $('login').classList.contains('show')){ APP.minimizeApp(); return }
+    if(document.querySelector('.modal.show')){ fechar(); return }
+    const on=document.querySelector('nav button.on'), aba=on&&on.dataset.tab;
+    if(aba && aba!=='Mapa'){ irPara('Mapa'); return }
+    APP.minimizeApp();
+  }catch(e){ try{ APP.minimizeApp() }catch(e2){} } });
+}catch(e){} })();
 if(pushNativo()){ try{ NPUSH().addListener('pushNotificationActionPerformed',()=>{ try{ irPara('Alertas') }catch(e){ location.hash='#alertas' } }) }catch(e){} }
 const pushSuportado=()=>pushNativo()||(('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window));
 function b64uParaBytes(b){ const p='='.repeat((4-b.length%4)%4), s=atob((b+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(s,c=>c.charCodeAt(0)) }
@@ -11269,7 +11284,11 @@ let bioSuporta = false, bioVerificando = false, bioForaEm = 0;
 const b64u = b => btoa(String.fromCharCode.apply(null,new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const deB64u = s => { s=String(s).replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; const t=atob(s), u=new Uint8Array(t.length); for(let i=0;i<t.length;i++) u[i]=t.charCodeAt(i); return u };
 const aleatorio = n => { const a=new Uint8Array(n); crypto.getRandomValues(a); return a };
+/* 20/12/2026: no APP DA LOJA (Android) a digital/rosto é NATIVA (o WebAuthn não existe dentro dele). */
+const bioNativa=()=>{ try{ return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.Biometria) }catch(e){ return false } };
+async function bioNativaPedir(){ try{ const r=await Capacitor.Plugins.Biometria.verificar({titulo:'Rastreando GPS',texto:'Confirme para abrir o app'}); return !!(r&&r.ok) }catch(e){ const er=new Error((e&&e.message)||'erro'); if(e&&e.code==='CANCELOU') er.name='NotAllowedError'; throw er } }
 async function bioChecar(){
+  if(bioNativa()){ try{ bioSuporta=!!(await Capacitor.Plugins.Biometria.disponivel()).ok }catch(e){ bioSuporta=false } bioBotao(); return bioSuporta }
   try{
     bioSuporta = !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
   }catch(e){ bioSuporta=false }
@@ -11282,6 +11301,7 @@ function bioBotao(){
   b.classList.toggle('on', bioAtivo());
 }
 async function bioCadastrar(){
+  if(bioNativa()){ if(!(await bioNativaPedir())) throw new Error('não cadastrou'); lsSet(bioChave(),'nativa'); lsDel(bioNaoChave()); return }
   const em=lsGet('rg_email')||'cliente';
   const cred=await navigator.credentials.create({publicKey:{
     challenge:aleatorio(32), rp:{name:'Rastreando GPS', id:location.hostname},
@@ -11294,6 +11314,7 @@ async function bioCadastrar(){
 }
 async function bioVerificar(){
   const id=lsGet(bioChave()); if(!id) return true;
+  if(bioNativa()) return await bioNativaPedir();
   const r=await navigator.credentials.get({publicKey:{
     challenge:aleatorio(32), rpId:location.hostname, timeout:60000, userVerification:'required',
     allowCredentials:[{type:'public-key', id:deB64u(id), transports:['internal']}]}});
@@ -13669,6 +13690,7 @@ try{ setInterval(natalTick,700) }catch(e){}
     else {
     if(bioAtivo()) $('bioLock').classList.add('show'); /* cobre a tela na hora, antes de checar o celular */
     bioChecar().then(ok=>{ if(!ok){ $('bioLock').classList.remove('show'); return } if(bioAtivo()) bioTravar(); else setTimeout(bioOferecer,2500) });
+    setTimeout(()=>{ try{ pushAutoNativo() }catch(e){} },1200); /* 20/12/2026: app da loja pede a notificação logo depois de entrar (uma vez) */
     }
     await descobrirAdmin();
     setTimeout(()=>{ try{ admFrotaSync() }catch(e){} },6000); /* 21/10/2026: aba Frota do administrador vem do servidor */
