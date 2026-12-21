@@ -41,7 +41,7 @@ try{ if(localStorage.getItem('rg_token')||sessionStorage.getItem('rgv_rg_token')
 try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'){document.documentElement.setAttribute('data-tema',t)}}catch(e){}
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=92"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
+<link rel="stylesheet" href="app.css?v=93"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
 </head>
 <body>
 
@@ -2923,7 +2923,7 @@ function status(v){
   if(!v.pos) return ['Aguardando sinal','st-off'];
   if(v.bloq) return ['Bloqueado','st-block'];
   if(!v.online) return ['Sem conexão','st-off'];
-  if(v.ign===false && !v.portatil) return ['Desligado','st-off']; /* 09/12/2026: portátil mostra Parado/Em movimento */
+  if(v.ign===false && !v.portatil) return ['Desligado','st-ign']; /* 21/12/2026 (dono): desligado em AMARELO, para não parecer sem conexão */ /* 09/12/2026: portátil mostra Parado/Em movimento */
   if(v.vel>2) return ['Em movimento','st-move'];
   return ['Parado','st-stop'];
 }
