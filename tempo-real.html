@@ -8353,9 +8353,15 @@ $('aFiltrosEq').addEventListener('click',e=>{
 });
 $('aFiltrosEq').addEventListener('click',e=>{ const c=e.target.closest('[data-fe]'); if(!c) return; filtroEq=c.dataset.fe; try{localStorage.setItem('rg_eq_filtro',filtroEq)}catch(er){} desenharEquip() });
 let vinculos={}, abertos={};
+/* 21/12/2026 (dono): enquanto os vínculos recarregam (vinculos={}), o cartão do cliente mostrava aparelhos pelo e-mail gravado
+   no equipamento (ex.: Strada instalada pelo Eberson aparecia na base dele por alguns segundos). Agora usa a última lista real. */
+let vinculosAnt={};
+function vincAntTira(uid,did){ [vinculos,vinculosAnt].forEach(m=>{ if(m[uid]) m[uid]=m[uid].filter(x=>x!==did) }) }
+function vincAntPoe(uid,ids){ [vinculos,vinculosAnt].forEach(m=>{ if(m[uid]) m[uid]=Array.from(new Set(m[uid].concat(ids))) }) }
 function aparelhosDe(u){
   /* vínculo real do Traccar (quando já carregado); senão, pelo e-mail gravado no equipamento */
   if(vinculos[u.id]) return vinculos[u.id].map(id=>veiculos.find(v=>v.id===id)).filter(Boolean);
+  if(vinculosAnt[u.id]) return vinculosAnt[u.id].map(id=>veiculos.find(v=>v.id===id)).filter(Boolean);
   return veiculos.filter(v=>casaUsuario(u,v.contato));
 }
 async function carregarVinculos(){
@@ -8363,7 +8369,7 @@ async function carregarVinculos(){
   async function worker(){
     while(fila.length){
       const u=fila.shift();
-      try{ const r=await api('/api/devices?userId='+u.id); if(r.ok){ vinculos[u.id]=(await r.json()).map(d=>d.id) } }
+      try{ const r=await api('/api/devices?userId='+u.id); if(r.ok){ vinculos[u.id]=(await r.json()).map(d=>d.id); vinculosAnt[u.id]=vinculos[u.id] } }
       catch(e){ if(e.sessao) return }
     }
   }
@@ -8883,6 +8889,7 @@ function chipsContar(d){
 async function desvincularDoCliente(u,v){
   const r=await api('/api/permissions',{method:'DELETE',headers:JSONH,body:JSON.stringify({userId:u.id,deviceId:v.id})});
   if(!r.ok) throw new Error(await msgErro(r,'Não consegui desvincular'));
+  vincAntTira(u.id,v.id);
   let avisoContato=false;
   if(casaUsuario(u,v.contato)){
     try{ const c=await api('/api/devices/'+v.id,{method:'PUT',headers:JSONH,body:JSON.stringify(Object.assign({},v.raw,{contact:''}))}); if(!c.ok) avisoContato=true }
@@ -8901,6 +8908,7 @@ $('desvSalvar').onclick=async ()=>{
   try{
     const r=await api('/api/permissions',{method:'DELETE',headers:JSONH,body:JSON.stringify({userId:u.id,deviceId:v.id})});
     if(!r.ok) throw new Error(await msgErro(r,'Não consegui desvincular'));
+    vincAntTira(u.id,v.id);
     /* se o e-mail do cliente estava gravado no aparelho, limpa para o app não mostrar o cliente antigo */
     let avisoContato=false;
     if(casaUsuario(u,v.contato)){
@@ -8927,7 +8935,7 @@ $('vincSalvar').onclick=async ()=>{
   try{
     const falhas=await ligarAparelhos(u,ids);
     if(falhas.length){ $('vincErro').textContent='Não consegui vincular: '+falhas.join(', ')+'. Os outros foram vinculados.'; await atualizarAposVinculo() }
-    else{ fechar(); toast(ids.length===1?'Aparelho vinculado':'Aparelhos vinculados'); await atualizarAposVinculo();
+    else{ vincAntPoe(u.id,ids.map(Number)); fechar(); toast(ids.length===1?'Aparelho vinculado':'Aparelhos vinculados'); await atualizarAposVinculo();
       if(jaTinha>0) assinAbrir(u.id,{n:ids.length}) }
   }catch(e){ $('vincErro').textContent='Sessão expirada. Entre novamente.' }
   $('vincSalvar').disabled=false;
