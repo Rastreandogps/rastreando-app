@@ -1479,7 +1479,7 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
   <div class="box2" style="max-width:440px">
     <div class="almtopo"><h3>Entrar como cliente</h3><button class="almx" data-close type="button" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p class="asinfo" id="vcSub"></p>
-    <div class="vcaviso">O app abre em <b>outra aba</b>, exatamente como o cliente vê. <b>Tudo que você fizer lá vale como se fosse ele</b>: bloquear, cercas, fichas, compartilhar. Seu login de administrador continua nesta aba. O acesso vence sozinho em <b>1 hora</b>.</div>
+    <div class="vcaviso" id="vcAviso">O app abre em <b>outra aba</b>, exatamente como o cliente vê. <b>Tudo que você fizer lá vale como se fosse ele</b>: bloquear, cercas, fichas, compartilhar. Seu login de administrador continua nesta aba. O acesso vence sozinho em <b>1 hora</b>.</div>
     <div id="vcPasso"></div>
     <div class="ferr" id="vcErro" style="margin-top:8px"></div>
   </div>
@@ -11379,6 +11379,10 @@ function mostrarLogin(msg){
   $('lErr').textContent = msg||'';
 }
 function sair(msg){
+  if(VER.on && appNativo()){ /* 21/12/2026 (dono): no app da loja não há "outra aba" — sair do cliente volta para o administrador aqui mesmo */
+    try{ ['rgv_rg_token','rgv_rg_email','rgv_nome','rgv_exp','rgv_on','rgv_wpp'].forEach(k=>sessionStorage.removeItem(k)) }catch(e){}
+    location.replace(location.pathname+location.search); return;
+  }
   if(VER.on){ const n=VER.nome||VER.login||'cliente'; verComoSair(); msg='Você saiu da conta de '+n+'. Pode fechar esta aba.' } /* 16/10/2026: "vendo como" não mexe no login de administrador */
   else { lsDel('rg_token'); lsDel('rg_email'); lsDel('rg_emerg_ok'); lsDel('rg_emerg_reg'); try{ localStorage.removeItem('rg_tok_em'); localStorage.removeItem('rg_tok_tent') }catch(e){} try{sessionStorage.removeItem('rg_basic')}catch(e){} }
   try{ $('btnEmerg').classList.remove('show'); emergFalhas=0 }catch(e){}
@@ -13318,6 +13322,16 @@ $('sSalvar').onclick=async()=>{
    O servidor (rastreamento-acesso.js) gera um acesso temporário do cliente (1 hora). O app abre em outra aba com
    #ver=..., que guarda o acesso só naquela aba. O link é um <a target="_blank"> (não window.open depois de esperar o
    servidor), para o navegador não travar como pop-up. */
+/* 21/12/2026 (dono): no APP DA LOJA (Capacitor) não existe "outra aba": o link #ver= abre AQUI MESMO (recarrega já como o
+   cliente; o login de administrador continua guardado). Tocar em Sair na faixa roxa (ou vencer a 1 hora) volta para o administrador. */
+function appNativo(){ try{ return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) }catch(e){ return false } }
+document.addEventListener('click',ev=>{
+  if(!appNativo()) return;
+  const a=ev.target && ev.target.closest && ev.target.closest('a[href*="#ver="]'); if(!a) return;
+  ev.preventDefault(); ev.stopPropagation();
+  try{ fechar() }catch(e){}
+  const url=a.getAttribute('href'); location.replace(url); setTimeout(()=>location.reload(),80);
+},true);
 const ACESSO_URL='https://southamerica-east1-rastreando-assinaturas.cloudfunctions.net/rastreamentoAcesso';
 function verComoFaixa(){
   if(!VER.on) return;
@@ -13333,6 +13347,7 @@ function verComoAbrir(userId){
   const nome=u.name||loginDe(u).replace(EMAIL_FALSO,'');
   $('vcSub').textContent=nome+(u.name?' · '+loginDe(u).replace(EMAIL_FALSO,''):'');
   $('vcErro').textContent='';
+  if(appNativo()) $('vcAviso').innerHTML='O app abre <b>aqui mesmo</b>, exatamente como o cliente vê. <b>Tudo que você fizer vale como se fosse ele</b>: bloquear, cercas, fichas, compartilhar. Para voltar a ser administrador, toque em <b>Sair</b> na faixa roxa no topo. O acesso vence sozinho em <b>1 hora</b>.';
   if(u.disabled){ $('vcPasso').innerHTML=''; $('vcErro').textContent='O acesso deste cliente está desativado. Reative no card antes de entrar como ele.'; abrir('mVerComo'); return }
   $('vcPasso').innerHTML='<button class="btn btn-red" id="vcGerar" type="button" style="width:100%">Gerar acesso de 1 hora</button>';
   $('vcGerar').onclick=async()=>{
@@ -13345,7 +13360,7 @@ function verComoAbrir(userId){
       const dados=encodeURIComponent(JSON.stringify({t:j.token,l:j.login||'',n:j.nome||nome,e:j.expiraMs||0}));
       const url=location.origin+location.pathname+'#ver='+dados;
       $('vcPasso').innerHTML='<a class="btn btn-red" id="vcAbrir" href="'+esc(url)+'" target="_blank" rel="noopener" style="width:100%">Abrir o app como '+esc(j.nome||nome)+'</a>'+
-        '<p class="asinfo" style="margin:10px 0 0;text-align:center">Abre em outra aba. Esta aba continua como administrador.</p>';
+        '<p class="asinfo" style="margin:10px 0 0;text-align:center">'+(appNativo()?'Abre aqui no app. Para voltar, toque em Sair na faixa roxa.':'Abre em outra aba. Esta aba continua como administrador.')+'</p>';
       $('vcAbrir').onclick=()=>{ setTimeout(fechar,300) };
     }catch(e){
       $('vcErro').textContent=(e instanceof TypeError)?'Não consegui falar com o servidor. Confira a internet e tente de novo.':(e.message||'Não consegui gerar o acesso.');
