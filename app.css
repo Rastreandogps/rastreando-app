@@ -3905,3 +3905,15 @@ body.foramapa #natalBox{display:none}
 #vview .vtodos .chk{width:46px;height:40px}
 #vview .vtodostx{font-size:13px;font-weight:600;color:var(--mut)}
 #vview .vtop:has(#vAllCkRow[style*="none"]){padding-bottom:12px}
+
+/* 23/12/2026 (dono): botão de escanear dentro da busca de equipamentos */
+#aview .abar .abusca{position:relative;display:flex;flex:1;min-width:0}
+#aview .abar .abusca .search{flex:1 1 auto;width:100%;margin:0;order:0;padding-right:58px}
+#aview .abar .abusca:has(#aScan[hidden]) .search{padding-right:14px}
+#aScan{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:42px;height:36px;border-radius:10px;border:0;background:#374151;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#aScan:active{background:#1f2937}
+#aScan svg{width:23px;height:23px}
+#aScan[hidden]{display:none}
+@media (max-width:640px){#aview .abar .abusca{order:9;flex:1 1 100%}}
+/* no computador a barra é estreita e não há câmera na mão: o botão fica só no celular/tablet */
+@media (min-width:901px){#aview .abar .abusca{flex:0 1 460px;margin-right:auto}#aview .abar .abusca .search{padding-right:14px}#aScan{display:none}}
