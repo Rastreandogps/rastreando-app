@@ -3922,3 +3922,4 @@ body.foramapa #natalBox{display:none}
 .cgest{margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(26,158,87,.14);color:var(--green);font-weight:600;font-size:14px}
 .cgest[hidden],#cgDesligar[hidden]{display:none}
 #cgClis{max-height:190px;overflow:auto}
+.cgvelho{color:#d97706}

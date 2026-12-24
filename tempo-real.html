@@ -41,7 +41,7 @@ try{ if(localStorage.getItem('rg_token')||sessionStorage.getItem('rgv_rg_token')
 try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'){document.documentElement.setAttribute('data-tema',t)}}catch(e){}
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=96"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
+<link rel="stylesheet" href="app.css?v=97"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
 </head>
 <body>
 
@@ -2982,6 +2982,15 @@ async function minhaSessao(senha){
 async function api(caminho,opcoes){
   const o = opcoes||{};
   if(caminho==='/api/commands/send' && Object.keys(CONG).length){ let id=0; try{ id=JSON.parse(o.body||'{}').deviceId }catch(e){} if(CONG[id]&&CONG[id].on) throw new Error(CONG_MSG) } /* 23/12/2026 */
+  if(!o.method && caminho.indexOf('deviceId=')>0 && /^\/api\/(positions|reports\/)/.test(caminho)){ /* 23/12/2026: histórico de veículo congelado vem do nosso servidor */
+    const [rota,q]=caminho.split('?'), ids=new URLSearchParams(q).getAll('deviceId');
+    if(ids.some(congFora)){
+      const um=async i=>{ const p=new URLSearchParams(q); p.delete('deviceId'); p.set('deviceId',i); const c=rota+'?'+p.toString();
+        if(congFora(i)) return (await congPedir('congHist',{caminho:c})).lista||[]; const r=await api(c,o); if(!r.ok) throw new Error('erro '+r.status); return r.json() };
+      const l=[].concat(...await Promise.all(ids.map(um)));
+      return {ok:true,status:200,headers:new Headers({'content-type':'application/json'}),json:async()=>l,text:async()=>JSON.stringify(l)};
+    }
+  }
   const h = Object.assign({Authorization:auth,Accept:'application/json'},o.headers||{});
   /* 15/11/2026 (caso Caio, iPhone): o app ficou parado no selo "ENTRAR", sem veículos — uma consulta que nunca responde
      (conexão velha do celular) travava o ciclo para sempre. Agora as consultas do ciclo principal desistem em 20 s,
@@ -3001,12 +3010,43 @@ async function api(caminho,opcoes){
    Dados no aparelho (atributo "congela", texto): d desde, a até (0 = até desligar), u logins, p posição, s situação, l último contato, h períodos antigos.
    O servidor tem o mesmo filtro (rastreamento-congela.js) para alertas, links, assistente, robô e cercas. */
 var CONG={}, congEu=null, congFotos={}; /* var: usado em funções que rodam antes desta linha */
-const CONG_MSG='Comando não enviado. Fale com a Rastreando GPS.';
+const CONG_MSG='Não foi possível enviar o comando agora.';
+const VERSAO_APP=379; /* 23/12/2026: vai no registro de acesso; o administrador vê quem ainda está com o app antigo */
+/* formato novo (379): e=[{u,d,a,p,s,l}], um ponto por login; o antigo (378) continua valendo */
+function congEnts(o){ if(!o) return []; if(Array.isArray(o.e)) return o.e; return Number(o.d)>0?(o.u||[]).map(u=>({u,d:o.d,a:o.a,p:o.p,s:o.s,l:o.l})):[] }
+/* 379: enquanto congelado, o servidor tira o vínculo do login; o app recebe a cópia congelada por aqui.
+   Quando um veículo que este login via some da lista, o app pergunta ao servidor ANTES de tirar da tela. */
+var congSrv=null, congEm=0, congFalhas=0;
+const congK=()=>'rg_vl_'+(lsGet('rg_email')||'').toLowerCase();
+function congMem(){ try{ return JSON.parse(localStorage.getItem(congK())||'null') }catch(e){ return null } }
+function congGuarda(ids,l){ try{ localStorage.setItem(congK(),JSON.stringify({ids,l})) }catch(e){} }
+async function congPedir(acao,extra){
+  const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),acao==='congMeus'?7000:40000);
+  try{ const r=await fetch(DESB_URL,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal:ctl.signal,body:JSON.stringify(Object.assign({acao,token:lsGet('rg_token')},extra||{}))});
+    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.erro||'erro '+r.status); return j } finally{ clearTimeout(tm) }
+}
+async function congServidor(ds,ps){
+  if(ehAdmin || !lsGet('rg_token')) return [ds,ps];
+  const mem=congMem(), tem=new Set(ds.map(d=>d.id)); if(!congSrv) congSrv=(mem&&mem.l)||[];
+  const faltam=(mem?mem.ids:[]).filter(i=>!tem.has(i)), novos=faltam.filter(i=>!congSrv.some(x=>x.aparelho.id===i));
+  if(!mem || novos.length || (congSrv.length && Date.now()-congEm>60000)){
+    try{ congSrv=(await congPedir('congMeus')).lista||[]; congEm=Date.now(); congFalhas=0 }
+    catch(e){ congEm=Date.now()-30000; if((novos.length || !mem) && ++congFalhas<4) throw new Error('conexao') } /* sem resposta: tenta de novo antes de tirar o veículo da tela */
+  }
+  const mais=congSrv.filter(x=>!tem.has(x.aparelho.id));
+  congGuarda([...tem,...mais.map(x=>x.aparelho.id)],mais);
+  if(!mais.length) return [ds,ps];
+  return [ds.concat(mais.map(x=>x.aparelho)),ps.concat(mais.map(x=>x.pos).filter(Boolean))];
+}
+const congFora=id=>CONG[id]&&CONG[id].srv;
 function congLer(d){ try{ const x=d&&d.attributes&&d.attributes.congela, o=typeof x==='string'?JSON.parse(x):x; return o&&typeof o==='object'?o:null }catch(e){ return null } }
 const congTem=(l,id)=>(Array.isArray(l)?l:[]).map(Number).includes(Number(id));
-const congLigado=o=>!!(o && Number(o.d)>0 && (!Number(o.a) || Date.now()<Number(o.a)));
+const congVale=x=>!!(x && Number(x.d)>0 && (!Number(x.a) || Date.now()<Number(x.a)));
+const congLigado=o=>congEnts(o).some(congVale);
 async function congAplicar(ds,ps){
-  if(ehAdmin || !ds.some(d=>d.attributes&&d.attributes.congela)){ CONG={}; return [ds,ps] }
+  const deles=new Set(ds.map(d=>d.id)); [ds,ps]=await congServidor(ds,ps);
+  const srv={}; ds.filter(d=>!deles.has(d.id)).forEach(d=>{ const x=congSrv.find(k=>k.aparelho.id===d.id); if(x.pos) congFotos[x.pos.id]=x.pos; srv[d.id]={srv:true,on:true,per:[[Number(x.d),Infinity]],o:{d:x.d,a:0,p:x.pos&&x.pos.id,s:d.status,l:d.lastUpdate}} });
+  if(ehAdmin || !ds.some(d=>d.attributes&&d.attributes.congela)){ CONG=srv; return [ds,ps] }
   if(!congEu || congEu.k!==auth){
     let me=null; try{ const r=await minhaSessao(); if(r.ok) me=await r.json() }catch(e){ if(e.sessao) throw e }
     if(!me){ const em=(lsGet('rg_email')||'').toLowerCase(); if(!usuarios.length) await carregarUsuarios(); me=usuarios.find(u=>casaUsuario(u,em))||null }
@@ -3014,12 +3054,12 @@ async function congAplicar(ds,ps){
     congEu={k:auth,id:me.id,adm:!!me.administrator};
   }
   if(congEu.adm){ CONG={}; return [ds,ps] }
-  const novo={};
+  const novo=Object.assign({},srv);
   for(const d of ds){
-    const o=congLer(d); if(!o) continue;
+    const o=congLer(d); if(!o || srv[d.id]) continue;
     const per=(Array.isArray(o.h)?o.h:[]).filter(x=>Array.isArray(x)&&congTem(x[2],congEu.id)).map(x=>[Number(x[0]),Number(x[1])]);
-    const meu=congTem(o.u,congEu.id) && Number(o.d)>0; if(meu) per.push([Number(o.d),Number(o.a)||Infinity]);
-    if(per.length) novo[d.id]={per,o,on:meu&&congLigado(o)};
+    const meu=congEnts(o).find(x=>Number(x.u)===Number(congEu.id)); if(meu) per.push([Number(meu.d),Number(meu.a)||Infinity]);
+    if(per.length) novo[d.id]={per,o:meu||{},on:congVale(meu)};
   }
   for(const id in novo){ const c=novo[id]; if(!c.on || !c.o.p || congFotos[c.o.p]) continue;
     const r=await api('/api/positions?id='+c.o.p,{semCong:true}); if(!r.ok) throw new Error('posicao'); congFotos[c.o.p]=(await r.json())[0]||null }
@@ -7970,12 +8010,27 @@ function dispAtual(){
   if(/Windows|Macintosh|Linux|CrOS/.test(ua)) return 'computador';
   return 'outro';
 }
+/* 23/12/2026: ATUALIZAÇÃO AUTOMÁTICA. App aberto há dias ficava na versão antiga. Ao voltar para o app (e a cada 30 min), confere se
+   saiu versão nova; se saiu, recarrega sozinho, só quando a pessoa não está no meio de nada (janela, texto, comando, histórico). */
+let atuTag='', atuEm=0, atuNova=false;
+async function atuVer(){
+  if(location.protocol!=='https:' || Date.now()-atuEm<10*60000) return atuTentar(); atuEm=Date.now();
+  try{ const r=await fetch('tempo-real.html',{method:'HEAD',cache:'no-store'}); if(!r.ok) return; const g=String(r.headers.get('etag')||'').replace(/^W\//,''); if(!g) return; if(!atuTag) atuTag=g; else if(g!==atuTag) atuNova=true }catch(e){}
+  atuTentar();
+}
+function atuTentar(){
+  if(!atuNova || cmdAndamento || document.querySelector('.modal.show') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'') || (typeof hist!=='undefined'&&hist&&hist.on) || (typeof imEnv!=='undefined'&&imEnv) || (typeof RASTRO!=='undefined'&&RASTRO.on) || (typeof desenho!=='undefined'&&desenho) || !auth || String(auth).indexOf('Basic ')===0) return;
+  if(document.querySelector('#aview.show,#fview.show,#frview.show')) return;
+  atuNova=false; location.reload();
+}
+setTimeout(atuVer,3000); setInterval(()=>{ if(!document.hidden) atuVer() },30*60000); setInterval(()=>{ if(atuNova && !document.hidden) atuTentar() },20000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) atuVer() });
 function registrarAcesso(){
   if(VER.on) return; /* 16/10/2026: administrador vendo como cliente não conta como acesso do cliente */
   try{ if(localStorage.getItem('rg_aparelho_dono')==='1') return }catch(e){} /* 04/11/2026 (dono): celular onde o administrador já entrou não conta acesso de cliente (nem o selo Instalado) */
   const t=lsGet('rg_token'); if(!t) return;
   fetch(DESB_URL,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',
-    body:JSON.stringify({acao:'acesso',token:t,disp:dispAtual(),inst:instalado(),ap:apId(),mod:apModelo})}).catch(()=>{}); /* 04/11/2026: conta se está instalado ou no navegador · 19/12/2026: código do aparelho (quantos aparelhos usam a conta) */
+    body:JSON.stringify({acao:'acesso',token:t,disp:dispAtual(),inst:instalado(),ap:apId(),mod:apModelo,v:VERSAO_APP})}).catch(()=>{}); /* 04/11/2026: conta se está instalado ou no navegador · 19/12/2026: código do aparelho (quantos aparelhos usam a conta) */
 }
 /* 19/12/2026 (dono): APARELHOS NA CONTA. Cada aparelho ganha um código próprio, guardado nele; o servidor conta quantos
    aparelhos diferentes abriram a conta. Limpar os dados do navegador (ou abrir pelo Safari E pelo ícone no iPhone) conta como outro. */
@@ -8801,11 +8856,11 @@ async function congAbrir(v){
   $('cgTexto').textContent='"'+v.nome+'" fica congelado para quem você marcar: mesma posição, mesma situação e a hora em que você ligou. Sem aviso na tela, sem alertas e sem poder bloquear. O trajeto do período não aparece para eles, nem depois. Você continua vendo tudo.';
   abrir('mCong');
   try{
-    const ru=await api('/api/users?deviceId='+v.id); if(!ru.ok) throw new Error('x'); const lu=await ru.json(); if(congV!==v) return;
-    const o=congLer(v.raw), on=congLigado(o), cs=lu.filter(u=>!u.administrator);
-    $('cgClis').innerHTML=cs.length?cs.map(u=>'<label><input type="checkbox" value="'+u.id+'"'+(on&&congTem(o.u,u.id)?' checked':'')+'><span>'+esc(u.name||loginDe(u))+'<small>'+esc(loginDe(u).replace(EMAIL_FALSO,''))+'</small></span></label>').join(''):'<div class="vz">Nenhum cliente vê este veículo.</div>';
+    const j=await congPedir('congVer',{deviceId:v.id}); if(congV!==v) return;
+    const cs=j.logins, on=cs.filter(u=>u.ligado);
+    $('cgClis').innerHTML=cs.length?cs.map(u=>'<label><input type="checkbox" value="'+u.id+'"'+(u.ligado?' checked':'')+'><span>'+esc(u.nome||u.login)+'<small>'+esc(u.login.replace(EMAIL_FALSO,''))+(u.antigo?' · <b class="cgvelho">app antigo aberto</b>':(u.ultimoMs?' · app em dia':' · nunca entrou'))+'</small></span></label>').join(''):'<div class="vz">Nenhum cliente vê este veículo.</div>';
     $('cgLigar').disabled=!cs.length;
-    if(on){ $('cgEstado').hidden=false; $('cgEstado').textContent='Ligado desde '+horaAtual(o.d)+(Number(o.a)?', até '+congAte(o.a):', até você desligar')+'.'; $('cgDesligar').hidden=false; $('cgLigar').textContent='Atualizar' }
+    if(on.length){ $('cgEstado').hidden=false; $('cgEstado').textContent=on.map(u=>(u.nome||u.login)+': desde '+horaAtual(u.ligado.d)+(u.ligado.a?', até '+congAte(u.ligado.a):', até você desligar')).join(' · '); $('cgDesligar').hidden=false; $('cgLigar').textContent='Atualizar' }
   }catch(e){ $('cgErro').textContent='Não consegui carregar os clientes. Feche e abra de novo.' }
 }
 function congAte(ms){ const d=new Date(Number(ms)); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' às '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0') }
@@ -8813,24 +8868,18 @@ async function congSalvar(ligar){
   const v=congV, err=$('cgErro'); if(!v) return; err.textContent='';
   const ids=[...$('cgClis').querySelectorAll('input:checked')].map(x=>+x.value), min=+$('cgTempo').value;
   if(ligar && !ids.length){ err.textContent='Marque quem deixa de ver.'; return }
+  if(ligar && v.vel>2 && !confirm('O veículo está em movimento. Se ligar agora, ele fica congelado como "Em movimento". Ligar mesmo assim?')) return;
   $('cgLigar').disabled=$('cgDesligar').disabled=true;
   try{
-    const rd=await api('/api/devices?id='+v.id); if(!rd.ok) throw new Error('Não consegui ler o veículo.'); const d=(await rd.json())[0]; if(!d) throw new Error('Veículo não encontrado.');
-    const agora=Date.now(), at=Object.assign({},d.attributes||{}), o=congLer(d)||{}, on=congLigado(o);
-    let h=(Array.isArray(o.h)?o.h:[]).filter(x=>agora-Number(x[1])<100*86400000).slice(-40); /* o histórico guarda 90 dias */
-    if(ligar && !d.positionId) throw new Error('Este veículo ainda não tem posição.');
-    let n;
-    if(ligar && on && ids.length===(o.u||[]).length && ids.every(i=>congTem(o.u,i))) n=Object.assign({},o,{h,a:min?agora+min*60000:0}); /* só muda o prazo: continua congelado no mesmo ponto */
-    else {
-      if(Number(o.d)>0) h=h.concat([[Number(o.d),on?agora:Number(o.a)||agora,o.u||[]]]);
-      n=ligar?{d:agora,a:min?agora+min*60000:0,u:ids,p:d.positionId,s:d.status,l:d.lastUpdate,h}:{h};
+    const corpo={deviceId:v.id,users:ids,min}; let r=await congPedir(ligar?'congLigar':'congDesligar',corpo);
+    if(r.precisa){
+      const txt=r.antigos.map(u=>(u.nome||u.login)+(u.velhos.length?': '+u.velhos.map(k=>(NOME_DISP[k.disp]||'aparelho')+(k.mod?' '+k.mod:'')+' (último acesso '+horaAtual(k.t)+')').join(', '):'')).join('\n');
+      if(!confirm('ATENÇÃO: app antigo\n\n'+txt+'\n\nSe o app estiver aberto nesse aparelho, o veículo vai SUMIR da tela até a pessoa fechar e abrir o app. Em caso de ameaça, NÃO ligue agora.\n\nLigar mesmo assim?')){ $('cgLigar').disabled=$('cgDesligar').disabled=false; return }
+      r=await congPedir('congLigar',Object.assign(corpo,{forcar:true}));
     }
-    at.congela=JSON.stringify(n);
-    const r=await api('/api/devices/'+v.id,{method:'PUT',headers:JSONH,body:JSON.stringify(Object.assign({},d,{attributes:at}))});
-    if(!r.ok) throw new Error(await msgErro(r,'Não consegui salvar'));
-    try{ v.raw=await r.json() }catch(e){ v.raw=Object.assign({},d,{attributes:at}) }
-    fechar(); try{ desenharAdmin() }catch(e){} toast(ligar?'Modo privacidade ligado'+(min?' até '+congAte(n.a):'')+'.':'Modo privacidade desligado. A posição atual volta a aparecer.',6000);
-  }catch(e){ if(e.sessao) sair('Sessão expirada. Entre novamente.'); else err.textContent=e.message&&e.message!=='Failed to fetch'?e.message:'Não consegui falar com o servidor.' }
+    vinculos={}; buscando=false; await buscarSeguro(); fechar(); try{ desenharAdmin() }catch(e){} try{ carregarVinculos() }catch(e){}
+    toast((ligar?'Modo privacidade ligado'+(r.ate?' até '+congAte(r.ate):'')+'.':'Modo privacidade desligado. A posição atual volta a aparecer.')+(r.falta?' O servidor termina em até 1 minuto.':''),6000);
+  }catch(e){ err.textContent=e.message&&!/fetch|abort/i.test(e.message)?e.message:'Não consegui falar com o servidor. Feche, abra esta janela e confira se ligou.' }
   $('cgLigar').disabled=$('cgDesligar').disabled=false;
 }
 $('cgLigar').onclick=()=>congSalvar(true);
