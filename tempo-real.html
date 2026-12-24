@@ -41,7 +41,7 @@ try{ if(localStorage.getItem('rg_token')||sessionStorage.getItem('rgv_rg_token')
 try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'){document.documentElement.setAttribute('data-tema',t)}}catch(e){}
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=95"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
+<link rel="stylesheet" href="app.css?v=96"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
 </head>
 <body>
 
@@ -935,6 +935,25 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
       <button class="btn btn-out" data-close>Cancelar</button>
       <button class="btn btn-red" id="desvSalvar">Desvincular</button>
     </div>
+  </div>
+</div>
+
+<!-- 23/12/2026 (dono): modo privacidade (só administrador) -->
+<div class="modal" id="mCong">
+  <div class="box2">
+    <h3>Modo privacidade</h3>
+    <p id="cgTexto"></p>
+    <div id="cgEstado" class="cgest" hidden></div>
+    <label class="flbl">Quem deixa de ver</label>
+    <div class="eclis" id="cgClis"></div>
+    <label class="flbl" for="cgTempo">Por quanto tempo</label>
+    <select class="fld" id="cgTempo"><option value="60">1 hora</option><option value="240">4 horas</option><option value="720">12 horas</option><option value="1440">24 horas</option><option value="0">Até eu desligar</option></select>
+    <div class="ferr" id="cgErro"></div>
+    <div class="actions2">
+      <button class="btn btn-out" data-close>Fechar</button>
+      <button class="btn btn-red" id="cgLigar">Ligar</button>
+    </div>
+    <button class="btn btn-out" id="cgDesligar" type="button" style="width:100%;margin-top:10px" hidden>Desligar agora</button>
   </div>
 </div>
 
@@ -2914,9 +2933,10 @@ function fmtOdo(m){ if(m==null||isNaN(m)) return '—'; const km=m/1000; return 
 /* cor da setinha no mapa */
 const SEM_CONTATO_MS = 3*60000; // sem nenhuma mensagem do rastreador há mais de 3 min = offline (cinza)
 function corSeta(v){
+  const cg=congDe(v), agora=cg?Number(cg.d):Date.now(); /* 23/12/2026 */
   const ult = v.ultimo || v.fix;                                          // último contato (GSM) do rastreador com o servidor
-  if(!ult || Date.now()-ult>SEM_CONTATO_MS) return 'c-sem';               // offline de tudo: cinza
-  if(v.vel>2 && v.gpsT && Date.now()-v.gpsT<=600000) return 'c-mov';      // andando, com GPS atual: verde
+  if(!ult || agora-ult>SEM_CONTATO_MS) return 'c-sem';               // offline de tudo: cinza
+  if(v.vel>2 && v.gpsT && agora-v.gpsT<=600000) return 'c-mov';      // andando, com GPS atual: verde
   return 'c-par';                                                         // comunicando (parado ou GPS sem atualizar): amarela
 }
 function status(v){
@@ -2961,6 +2981,7 @@ async function minhaSessao(senha){
 }
 async function api(caminho,opcoes){
   const o = opcoes||{};
+  if(caminho==='/api/commands/send' && Object.keys(CONG).length){ let id=0; try{ id=JSON.parse(o.body||'{}').deviceId }catch(e){} if(CONG[id]&&CONG[id].on) throw new Error(CONG_MSG) } /* 23/12/2026 */
   const h = Object.assign({Authorization:auth,Accept:'application/json'},o.headers||{});
   /* 15/11/2026 (caso Caio, iPhone): o app ficou parado no selo "ENTRAR", sem veículos — uma consulta que nunca responde
      (conexão velha do celular) travava o ciclo para sempre. Agora as consultas do ciclo principal desistem em 20 s,
@@ -2971,13 +2992,68 @@ async function api(caminho,opcoes){
   try{ r = await fetch(API+caminho,{method:o.method||'GET',headers:h,body:o.body,credentials:'omit',signal:sinal}); /* 03/11/2026: signal = tempo limite (rastro) */ }
   finally{ if(tmLim) clearTimeout(tmLim) }
   if(r.status===401){ const e=new Error('401'); e.sessao=true; throw e }
+  if(!o.method && !o.semCong && r.ok && /^\/api\/(positions|reports\/)/.test(caminho) && Object.keys(CONG).length) return congResp(caminho,r);
   return r;
 }
+/* ===== MODO PRIVACIDADE (23/12/2026, decisão do dono) =====
+   O administrador liga para logins escolhidos: eles veem o veículo CONGELADO no momento em que foi ligado (posição, situação e a
+   hora verdadeira daquela posição), sem aviso na tela. O trajeto do período não aparece para eles, nem depois. O administrador vê tudo.
+   Dados no aparelho (atributo "congela", texto): d desde, a até (0 = até desligar), u logins, p posição, s situação, l último contato, h períodos antigos.
+   O servidor tem o mesmo filtro (rastreamento-congela.js) para alertas, links, assistente, robô e cercas. */
+var CONG={}, congEu=null, congFotos={}; /* var: usado em funções que rodam antes desta linha */
+const CONG_MSG='Comando não enviado. Fale com a Rastreando GPS.';
+function congLer(d){ try{ const x=d&&d.attributes&&d.attributes.congela, o=typeof x==='string'?JSON.parse(x):x; return o&&typeof o==='object'?o:null }catch(e){ return null } }
+const congTem=(l,id)=>(Array.isArray(l)?l:[]).map(Number).includes(Number(id));
+const congLigado=o=>!!(o && Number(o.d)>0 && (!Number(o.a) || Date.now()<Number(o.a)));
+async function congAplicar(ds,ps){
+  if(ehAdmin || !ds.some(d=>d.attributes&&d.attributes.congela)){ CONG={}; return [ds,ps] }
+  if(!congEu || congEu.k!==auth){
+    let me=null; try{ const r=await minhaSessao(); if(r.ok) me=await r.json() }catch(e){ if(e.sessao) throw e }
+    if(!me){ const em=(lsGet('rg_email')||'').toLowerCase(); if(!usuarios.length) await carregarUsuarios(); me=usuarios.find(u=>casaUsuario(u,em))||null }
+    if(!me) throw new Error('sessao');
+    congEu={k:auth,id:me.id,adm:!!me.administrator};
+  }
+  if(congEu.adm){ CONG={}; return [ds,ps] }
+  const novo={};
+  for(const d of ds){
+    const o=congLer(d); if(!o) continue;
+    const per=(Array.isArray(o.h)?o.h:[]).filter(x=>Array.isArray(x)&&congTem(x[2],congEu.id)).map(x=>[Number(x[0]),Number(x[1])]);
+    const meu=congTem(o.u,congEu.id) && Number(o.d)>0; if(meu) per.push([Number(o.d),Number(o.a)||Infinity]);
+    if(per.length) novo[d.id]={per,o,on:meu&&congLigado(o)};
+  }
+  for(const id in novo){ const c=novo[id]; if(!c.on || !c.o.p || congFotos[c.o.p]) continue;
+    const r=await api('/api/positions?id='+c.o.p,{semCong:true}); if(!r.ok) throw new Error('posicao'); congFotos[c.o.p]=(await r.json())[0]||null }
+  CONG=novo;
+  ds=ds.map(d=>{ const c=CONG[d.id]; return c&&c.on?Object.assign({},d,{status:c.o.s||d.status,lastUpdate:c.o.l||d.lastUpdate,positionId:c.o.p||d.positionId}):d });
+  ps=ps.map(p=>{ const c=CONG[p.deviceId]; return c&&c.on?congFotos[c.o.p]:p }).filter(Boolean);
+  return [ds,ps];
+}
+function congDentro(id,ts){ const c=CONG[id]; return !!c && c.per.some(([a,b])=>ts.some(x=>{ const t=Date.parse(x||''); return t>a && t<b })) }
+async function congResp(caminho,r){
+  if(!/json/.test(r.headers.get('content-type')||'')) return r;
+  let l=await r.json();
+  if(Array.isArray(l)){
+    const [rota,q]=caminho.split('?'), par=new URLSearchParams(q||'');
+    if(rota==='/api/positions' && !par.get('from')) l=l.map(p=>{ const c=CONG[p.deviceId]; return c&&c.on?congFotos[c.o.p]:p }).filter(Boolean);
+    else if(rota==='/api/reports/summary'){
+      const de=Date.parse(par.get('from')||''), ate=Date.parse(par.get('to')||'');
+      l=await Promise.all(l.map(async s=>{ const c=CONG[s.deviceId]; if(!c) return s; let tira=0, mexeu=false;
+        for(const [a,b] of c.per){ const x=Math.max(a,de), y=Math.min(b,ate); if(!(y>x)) continue; mexeu=true;
+          const r2=await api('/api/reports/summary?deviceId='+s.deviceId+'&from='+encodeURIComponent(new Date(x).toISOString())+'&to='+encodeURIComponent(new Date(y).toISOString()),{semCong:true});
+          if(!r2.ok) throw new Error('resumo'); tira+=Number(((await r2.json())[0]||{}).distance)||0 }
+        return mexeu?Object.assign({},s,{distance:Math.max(0,(Number(s.distance)||0)-tira),maxSpeed:0,engineHours:0,endOdometer:0,endTime:null}):s }));
+    }
+    else l=l.filter(x=>!congDentro(x.deviceId,[x.fixTime,x.serverTime,x.eventTime,x.startTime,x.endTime]));
+  }
+  return {ok:true,status:r.status,headers:r.headers,json:async()=>l,text:async()=>JSON.stringify(l)};
+}
+const congDe=v=>!ehAdmin && v && CONG[v.id] && CONG[v.id].on ? CONG[v.id].o : null;
 
 async function buscar(){
-  const [rd,rp] = await Promise.all([api('/api/devices'),api('/api/positions')]);
+  const [rd,rp] = await Promise.all([api('/api/devices'),api('/api/positions',{semCong:true})]);
   if(!rd.ok||!rp.ok) throw new Error('Servidor respondeu erro '+(rd.ok?rp.status:rd.status));
-  mesclar(await rd.json(), await rp.json());
+  const [cd,cp]=await congAplicar(await rd.json(), await rp.json()); /* 23/12/2026: modo privacidade */
+  mesclar(cd, cp);
   completarStatus(ativo()).catch(()=>{});
 }
 
@@ -3024,6 +3100,7 @@ function lerUltimos(v){
 }
 function guardarUltimos(v,p,a){
   const agora=Date.now(); let mudou=false;
+  if(congDe(v)){ if(v.ign===null && typeof v.ignUlt==='boolean') v.ign=v.ignUlt; v.igEm=agora; if(v.volt!==null) v.voltEm=agora } /* 23/12/2026: congelado não envelhece */
   if(p.id!==v.stPosId){ v.stPosId=p.id; /* 16/10/2026 (revisão): só posição nova renova a hora; aparelho parado há dias não fica "ignição ligada" para sempre */
   if(typeof a.ignition==='boolean'){ v.ign=a.ignition; v.igEm=agora; v.ignUlt=a.ignition; v.ignUltEm=agora; mudou=true }
   if(a.batteryLevel!=null && !isNaN(a.batteryLevel)){ v.bat=Math.round(a.batteryLevel); v.batEm=agora; mudou=true }
@@ -3593,7 +3670,7 @@ function ladoEst(v){ /* [classe, texto curto, quando] */
   if(v.retirado){ const m=v.retirado.match(/^(\d{4})-(\d{2})-(\d{2})/); return ['ret','para retirar',m?'desde '+m[3]+'/'+m[2]:''] } /* 18/10/2026 */
   if(v.tag) return v.fix ? ['tag','tag','vista '+haQuanto(v.fix)] : ['off','tag','sem posição']; /* 16/10/2026 */
   if(!v.pos) return ['off','sem sinal',''];
-  const q = v.ultimo ? haQuanto(v.ultimo) : '';
+  const q = v.ultimo ? (congDe(v)?horaAtual(v.ultimo):haQuanto(v.ultimo)) : ''; /* 23/12/2026: congelado mostra a hora certa, não "há X min" */
   if(v.bloq) return ['blq','bloqueado',q];
   if(!v.online) return ['off','offline',q];
   if(v.vel>2) return ['mov',Math.round(v.vel)+' km/h',q];
@@ -3784,6 +3861,7 @@ function ladoMenuAbrir(btn,v){
           ? '<button type="button" class="lmit" data-lm="desfixar" role="menuitem"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/><path d="M3 3l18 18"/></svg>Não mostrar na aba Para retirar</button>'
           : '<button type="button" class="lmit" data-lm="fixar" role="menuitem"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/></svg>Mostrar junto na aba Para retirar</button>')+
         '<button type="button" class="lmit" data-lm="retirar" role="menuitem"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Marcar para retirar</button>')+ /* 18/10/2026 */
+    '<button type="button" class="lmit" data-lm="privac" role="menuitem">'+IC.priv.replace(/ fill=.*?round"(?= stroke-linejoin)/,'').replace(' stroke-linejoin="round"','')+(congLigado(congLer(v.raw))?'Privacidade: LIGADA':'Modo privacidade')+'</button>'+ /* 23/12/2026 */
     '<button type="button" class="lmit" data-lm="manut" role="menuitem"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 2.4 3.3-.6.6 3.3L21 9.5l-1.4 3 1.4 3-2.7 2.4-.6 3.3-3.3-.6L12 22l-2.4-2.4-3.3.6-.6-3.3L3 14.5l1.4-3L3 8.5l2.7-2.4.6-3.3 3.3.6z"/><circle cx="12" cy="12" r="3.2"/></svg>Manutenção (APP Técnico)</button>'+ /* 20/10/2026 */
     (abaAtiva()?'<button type="button" class="lmit" data-lm="tirarAba" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h8"/><path d="M17 15l4 4M21 15l-4 4"/></svg>Tirar da aba '+esc(abaAtiva().nome)+'</button>':'')+ /* 23/10/2026 */
     '<button type="button" class="lmit perigo" data-lm="excluir" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>Excluir equipamento</button>';
@@ -3796,6 +3874,7 @@ function ladoMenuAbrir(btn,v){
     ladoMenuFechar();
     if(it.dataset.lm==='excluir') ladoExcluirEquip(v);
     if(it.dataset.lm==='manut') manOSAbrir(v);
+    if(it.dataset.lm==='privac') congAbrir(v);
     if(it.dataset.lm==='tirarAba') abaRemover(v.id);
     if(it.dataset.lm==='retirar') ladoRetirarEquip(v,true);
     if(it.dataset.lm==='fixar') retFixar(v,true);
@@ -4224,6 +4303,7 @@ document.querySelectorAll('.modal').forEach(m=>{
 
 function abrirConfirmacao(acao){
   const v=ativo(); if(!v || cmdAndamento) return; /* 16/10/2026 (revisão): já tem comando em andamento */
+  if(congDe(v)){ toast(CONG_MSG,6000); return } /* 23/12/2026 */
   if(!ehAdmin && v.semBloq){ toast('Este veículo não tem bloqueio.'); return } /* 26/10/2026 */
   if(!v.online && acao==='bloquear'){
     toast('Aparelho sem conexão com o servidor. Por segurança, o bloqueio não foi enviado.');
@@ -8189,6 +8269,7 @@ const ICO_COP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const ICO_EQ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg>';
 const ICO_USR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
 const IC={
+  priv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 22 12a13 13 0 0 1-2.2 3.2M6.6 6.6A13 13 0 0 0 2 12a10 10 0 0 0 14.5 5.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
   gpsOn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 0114 0c0 4.9-7 11-7 11z"/><path d="M9 9.5l6 3M15 9.5l-6 3"/></svg>',
   tensao:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="11" rx="2"/><path d="M22 11v3"/><path d="M11 9l-2 4h4l-2 4"/></svg>',
   gpsOff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 0114 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
@@ -8278,6 +8359,7 @@ function cartaoEquip(v,userId){
       '<button class="cmd alerta" data-a="cfgimediato">'+IC.imediato+'Bloq. imediato</button>'+
       '<button class="cmd aviso" data-a="cfgfabrica">'+IC.fabrica+'Fábrica</button>'+
     '</div>':'<div class="s">Cadastre o número do chip (lápis) para enviar SMS.</div>')+
+    '<div class="cmds"><button class="cmd" data-a="privac">'+IC.priv+(congLigado(congLer(v.raw))?'Privacidade: LIGADA':'Modo privacidade')+'</button></div>'+ /* 23/12/2026 */
 
     '</div></details>';
 }
@@ -8706,10 +8788,53 @@ $('aList').addEventListener('click',e=>{
   if(b.dataset.a==='chip55'){ c55Alternar(v.fone); return } /* 29/10/2026 (dono) */
   if(b.dataset.a==='copiar') copiar(soDigitos(v.fone)).then(()=>toast('Número copiado')).catch(()=>toast('Não foi possível copiar'));
   else if(b.dataset.a==='editar') abrirEquip(id);
+  else if(b.dataset.a==='privac') congAbrir(v); /* 23/12/2026 */
   else if(b.dataset.a==='mapa'){ escolherVeiculo(v,true); if(!v.pos) toast('Este aparelho ainda não mandou posição.') } /* 09/11/2026 (dono) */
   else if(/^cfg(ip|apn|reset|imediato|fabrica)$/.test(b.dataset.a)) smsConfig(v, b.dataset.a.slice(3));
   /* "sms" é um link normal: abre o aplicativo de mensagens do celular */
 });
+
+/* 23/12/2026: MODO PRIVACIDADE — janela do administrador */
+let congV=null;
+async function congAbrir(v){
+  congV=v; $('cgErro').textContent=''; $('cgLigar').disabled=true; $('cgClis').innerHTML='<div class="vz">Carregando...</div>'; $('cgEstado').hidden=true; $('cgDesligar').hidden=true; $('cgLigar').textContent='Ligar';
+  $('cgTexto').textContent='"'+v.nome+'" fica congelado para quem você marcar: mesma posição, mesma situação e a hora em que você ligou. Sem aviso na tela, sem alertas e sem poder bloquear. O trajeto do período não aparece para eles, nem depois. Você continua vendo tudo.';
+  abrir('mCong');
+  try{
+    const ru=await api('/api/users?deviceId='+v.id); if(!ru.ok) throw new Error('x'); const lu=await ru.json(); if(congV!==v) return;
+    const o=congLer(v.raw), on=congLigado(o), cs=lu.filter(u=>!u.administrator);
+    $('cgClis').innerHTML=cs.length?cs.map(u=>'<label><input type="checkbox" value="'+u.id+'"'+(on&&congTem(o.u,u.id)?' checked':'')+'><span>'+esc(u.name||loginDe(u))+'<small>'+esc(loginDe(u).replace(EMAIL_FALSO,''))+'</small></span></label>').join(''):'<div class="vz">Nenhum cliente vê este veículo.</div>';
+    $('cgLigar').disabled=!cs.length;
+    if(on){ $('cgEstado').hidden=false; $('cgEstado').textContent='Ligado desde '+horaAtual(o.d)+(Number(o.a)?', até '+congAte(o.a):', até você desligar')+'.'; $('cgDesligar').hidden=false; $('cgLigar').textContent='Atualizar' }
+  }catch(e){ $('cgErro').textContent='Não consegui carregar os clientes. Feche e abra de novo.' }
+}
+function congAte(ms){ const d=new Date(Number(ms)); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' às '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0') }
+async function congSalvar(ligar){
+  const v=congV, err=$('cgErro'); if(!v) return; err.textContent='';
+  const ids=[...$('cgClis').querySelectorAll('input:checked')].map(x=>+x.value), min=+$('cgTempo').value;
+  if(ligar && !ids.length){ err.textContent='Marque quem deixa de ver.'; return }
+  $('cgLigar').disabled=$('cgDesligar').disabled=true;
+  try{
+    const rd=await api('/api/devices?id='+v.id); if(!rd.ok) throw new Error('Não consegui ler o veículo.'); const d=(await rd.json())[0]; if(!d) throw new Error('Veículo não encontrado.');
+    const agora=Date.now(), at=Object.assign({},d.attributes||{}), o=congLer(d)||{}, on=congLigado(o);
+    let h=(Array.isArray(o.h)?o.h:[]).filter(x=>agora-Number(x[1])<100*86400000).slice(-40); /* o histórico guarda 90 dias */
+    if(ligar && !d.positionId) throw new Error('Este veículo ainda não tem posição.');
+    let n;
+    if(ligar && on && ids.length===(o.u||[]).length && ids.every(i=>congTem(o.u,i))) n=Object.assign({},o,{h,a:min?agora+min*60000:0}); /* só muda o prazo: continua congelado no mesmo ponto */
+    else {
+      if(Number(o.d)>0) h=h.concat([[Number(o.d),on?agora:Number(o.a)||agora,o.u||[]]]);
+      n=ligar?{d:agora,a:min?agora+min*60000:0,u:ids,p:d.positionId,s:d.status,l:d.lastUpdate,h}:{h};
+    }
+    at.congela=JSON.stringify(n);
+    const r=await api('/api/devices/'+v.id,{method:'PUT',headers:JSONH,body:JSON.stringify(Object.assign({},d,{attributes:at}))});
+    if(!r.ok) throw new Error(await msgErro(r,'Não consegui salvar'));
+    try{ v.raw=await r.json() }catch(e){ v.raw=Object.assign({},d,{attributes:at}) }
+    fechar(); try{ desenharAdmin() }catch(e){} toast(ligar?'Modo privacidade ligado'+(min?' até '+congAte(n.a):'')+'.':'Modo privacidade desligado. A posição atual volta a aparecer.',6000);
+  }catch(e){ if(e.sessao) sair('Sessão expirada. Entre novamente.'); else err.textContent=e.message&&e.message!=='Failed to fetch'?e.message:'Não consegui falar com o servidor.' }
+  $('cgLigar').disabled=$('cgDesligar').disabled=false;
+}
+$('cgLigar').onclick=()=>congSalvar(true);
+$('cgDesligar').onclick=()=>congSalvar(false);
 
 /* SMS de configuração pelo SMS Market (o texto fica fixo no servidor) */
 function smsConfig(v,tipo){

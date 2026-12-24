@@ -3918,3 +3918,7 @@ body.foramapa #natalBox{display:none}
 @media (max-width:640px){#aview .abar .abusca{order:9;flex:1 1 100%}}
 /* no computador a barra é estreita e não há câmera na mão: o botão fica só no celular/tablet */
 @media (min-width:901px){#aview .abar .abusca{flex:0 1 460px;margin-right:auto}#aview .abar .abusca .search{padding-right:14px}#aScan{display:none}}
+/* 23/12/2026: modo privacidade */
+.cgest{margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(26,158,87,.14);color:var(--green);font-weight:600;font-size:14px}
+.cgest[hidden],#cgDesligar[hidden]{display:none}
+#cgClis{max-height:190px;overflow:auto}
