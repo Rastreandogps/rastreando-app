@@ -13954,7 +13954,7 @@ window.__rgOk=1; /* 16/11/2026: o código principal chegou ao fim sem erro (ver 
   try{
     var inst=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
     var ua=navigator.userAgent||'', ios=/iPhone|iPad|iPod/.test(ua);
-    if(!inst){
+    if(!inst && !(typeof appNativo==='function' && appNativo())){ /* 23/12/2026: no app da loja não oferece instalar */
       var l=document.getElementById('lInstalar'), d=document.getElementById('lDicaIos');
       if(ios){
         var visto=null; try{ visto=localStorage.getItem('rg_dica_ios') }catch(e){}
