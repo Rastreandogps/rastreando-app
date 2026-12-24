@@ -9178,7 +9178,7 @@ $('eSalvar').onclick=async ()=>{
   if(!editandoId && imei.length!==15 && !(imei.length>=9&&imei.length<=10)) return erro('O IMEI precisa ter 15 números (ou o identificador do Suntech, com 9 ou 10).'); /* 29/10/2026: Suntech usa ID de 9/10 dígitos */
   const vImei=editandoId?veiculos.find(x=>x.id===editandoId):null;
   const imeiVelho=vImei?String((vImei.raw&&vImei.raw.uniqueId)||vImei.imei||''):'', imeiMudou=!!(vImei && !$('eImei').disabled && imei!==soDigitos(imeiVelho)); /* 23/12/2026 */
-  if(imeiMudou && !imeiConfere(imei)) return erro('Este IMEI não existe: algum número está errado. Confira na etiqueta do aparelho ou use o scanner.');
+  if(imeiMudou && !/^(\d{15}|\d{9,10})$/.test(imei)) return erro('O IMEI precisa ter 15 números (ou o identificador do Suntech, com 9 ou 10).');
   if(fone && fone.length<10) return erro('O número do chip precisa ter DDD e o número.');
   /* placa: só letras e números, maiúsculas (padrão antigo ABC1234 ou Mercosul ABC1D23) */
   const placa=$('ePlaca').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -9200,7 +9200,7 @@ $('eSalvar').onclick=async ()=>{
       const igF=todos.find(x=>x.id!==editandoId && x.phone && chave(x.phone)===kf);
       if(igF){ erro('Este número de chip já está em "'+(igF.name||'outro equipamento')+'". Não pode repetir.'); $('eSalvar').disabled=false; return }
     }
-    if(imeiMudou && !confirm('Trocar o IMEI de "'+nome+'"?\n\nDe: '+imeiVelho+'\nPara: '+imei+'\n\nO veículo passa a receber a posição só do aparelho novo.')){ $('eSalvar').disabled=false; return }
+    if(imeiMudou && !confirm('Trocar o IMEI de "'+nome+'"?\n\nDe: '+imeiVelho+'\nPara: '+imei+'\n\n'+(imeiConfere(imei)?'':'ATENÇÃO: este número não parece ser de um aparelho real. Pode ser erro de digitação.\n\n')+'O veículo só recebe posição, alerta e comando do aparelho com o IMEI novo.')){ $('eSalvar').disabled=false; return }
     await carregarUsuarios();
     const marcados=usuarios.filter(u=>!u.administrator && eqSel.has(u.id));
     /* "contato" do aparelho = cliente principal (recebe o WhatsApp do desbloqueio): mantém o atual se continuar marcado */
