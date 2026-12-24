@@ -1302,9 +1302,10 @@ body.hist-on #mapCar{display:none!important}
 /* scanner do IMEI */
 .fldscan{position:relative}
 .fldscan .fld{padding-right:56px}
-#eScan{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:10px;border:0;background:rgba(37,99,235,.10);color:#2563eb;display:flex;align-items:center;justify-content:center;cursor:pointer}
-#eScan svg{width:24px;height:24px}
-#eScan[hidden]{display:none}
+.fldscan .fld:disabled{pointer-events:none}
+#eScan,#eLapis{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:10px;border:0;background:rgba(37,99,235,.10);color:#2563eb;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#eScan svg,#eLapis svg{width:24px;height:24px}
+#eScan[hidden],#eLapis[hidden]{display:none}
 #mScan{z-index:1100;align-items:center}
 #mScan .scanbox{max-width:440px;width:calc(100% - 24px);border-radius:20px}
 #mScan .scanvid{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:14px;overflow:hidden;margin-top:6px}

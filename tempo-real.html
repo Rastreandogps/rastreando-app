@@ -41,7 +41,7 @@ try{ if(localStorage.getItem('rg_token')||sessionStorage.getItem('rgv_rg_token')
 try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'){document.documentElement.setAttribute('data-tema',t)}}catch(e){}
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=94"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
+<link rel="stylesheet" href="app.css?v=95"><!-- 31/10/2026: o CSS do app agora fica em app.css -->
 </head>
 <body>
 
@@ -682,7 +682,7 @@ try{var t=localStorage.getItem('tema');if(t==='claro'||t==='escuro'||t==='misto'
     <label class="flbl" for="ePlaca">Placa do veículo (opcional)</label>
     <input class="fld" id="ePlaca" maxlength="8" placeholder="ABC1D23 ou ABC-1234" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
     <label class="flbl" for="eImei">IMEI (15 números)</label>
-    <div class="fldscan"><input class="fld" id="eImei" inputmode="numeric" autocomplete="off"><button type="button" id="eScan" aria-label="Escanear o código do IMEI com a câmera" title="Escanear com a câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg></button></div>
+    <div class="fldscan"><input class="fld" id="eImei" inputmode="numeric" autocomplete="off"><button type="button" id="eLapis" hidden aria-label="Editar o IMEI" title="Editar o IMEI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button type="button" id="eScan" aria-label="Escanear o código do IMEI com a câmera" title="Escanear com a câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg></button></div>
     <label class="flbl" for="eFone">Número do chip (com DDD)</label>
     <input class="fld" id="eFone" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="off">
     <label class="flbl" for="eTipo">Tipo de aparelho</label>
@@ -8960,13 +8960,19 @@ $('cpfSalvar').onclick=async ()=>{
 };
 
 /* --- Equipamento --- */
+/* 23/12/2026 (pedido do dono): na edição o IMEI abre travado (cinza); o lapisinho ou o duplo clique liberam */
+function imeiTravar(sim){ $('eImei').disabled=sim; $('eScan').hidden=sim; $('eLapis').hidden=!sim }
+function imeiLiberar(){ if(!editandoId || !$('eImei').disabled) return; imeiTravar(false); const c=$('eImei'); c.focus(); try{ c.setSelectionRange(c.value.length,c.value.length) }catch(e){} }
+function imeiConfere(i){ if(/^\d{9,10}$/.test(i)) return true; if(!/^\d{15}$/.test(i)) return false; let s=0; for(let k=0;k<15;k++){ let n=+i[14-k]; if(k%2){ n*=2; if(n>9) n-=9 } s+=n } return s%10===0 } /* o último número do IMEI confere os outros 14 */
+$('eLapis').onclick=imeiLiberar;
+$('eImei').parentElement.addEventListener('dblclick',imeiLiberar);
 function abrirEquip(id){
   editandoId=id||null;
   const v=id?veiculos.find(x=>x.id===id):null;
   $('eTitulo').textContent = v ? 'Editar equipamento' : 'Novo equipamento';
   $('eNome').value = v ? v.nome : '';
   $('ePlaca').value = v ? ((v.raw && v.raw.attributes && v.raw.attributes.placa) || '') : '';
-  $('eImei').value = v ? v.imei : ''; $('eImei').disabled = !!v; $('eScan').hidden = !!v;
+  $('eImei').value = v ? v.imei : ''; imeiTravar(!!v);
   $('eFone').value = v ? fmtFone(v.fone) : '';
   eqIcone = v ? (v.icone||'') : ''; eqIcCor = v ? (v.iconeCor||'') : ''; icPickDesenhar(); /* 16/10/2026 */
   $('eSemBloq').checked = !!(v && v.semBloq); /* 26/10/2026 */
@@ -9170,6 +9176,9 @@ $('eSalvar').onclick=async ()=>{
   const nome=$('eNome').value.trim(), imei=soDigitos($('eImei').value), fone=sem55($('eFone').value);
   if(!nome) return erro('Informe o nome do veículo ou equipamento.');
   if(!editandoId && imei.length!==15 && !(imei.length>=9&&imei.length<=10)) return erro('O IMEI precisa ter 15 números (ou o identificador do Suntech, com 9 ou 10).'); /* 29/10/2026: Suntech usa ID de 9/10 dígitos */
+  const vImei=editandoId?veiculos.find(x=>x.id===editandoId):null;
+  const imeiVelho=vImei?String((vImei.raw&&vImei.raw.uniqueId)||vImei.imei||''):'', imeiMudou=!!(vImei && !$('eImei').disabled && imei!==soDigitos(imeiVelho)); /* 23/12/2026 */
+  if(imeiMudou && !imeiConfere(imei)) return erro('Este IMEI não existe: algum número está errado. Confira na etiqueta do aparelho ou use o scanner.');
   if(fone && fone.length<10) return erro('O número do chip precisa ter DDD e o número.');
   /* placa: só letras e números, maiúsculas (padrão antigo ABC1234 ou Mercosul ABC1D23) */
   const placa=$('ePlaca').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -9181,8 +9190,8 @@ $('eSalvar').onclick=async ()=>{
     const rl=await api('/api/devices');
     if(!rl.ok) throw new Error('Não consegui conferir se o IMEI e o chip já existem. Tente de novo.');
     const todos=await rl.json();
-    if(!editandoId){
-      const igI=todos.find(x=>soDigitos(x.uniqueId)===imei);
+    if(!editandoId || imeiMudou){
+      const igI=todos.find(x=>x.id!==editandoId && soDigitos(x.uniqueId)===imei);
       if(igI){ erro('Este IMEI já está cadastrado em "'+(igI.name||'outro equipamento')+'". Não pode repetir.'); $('eSalvar').disabled=false; return }
     }
     if(fone){
@@ -9191,6 +9200,7 @@ $('eSalvar').onclick=async ()=>{
       const igF=todos.find(x=>x.id!==editandoId && x.phone && chave(x.phone)===kf);
       if(igF){ erro('Este número de chip já está em "'+(igF.name||'outro equipamento')+'". Não pode repetir.'); $('eSalvar').disabled=false; return }
     }
+    if(imeiMudou && !confirm('Trocar o IMEI de "'+nome+'"?\n\nDe: '+imeiVelho+'\nPara: '+imei+'\n\nO veículo passa a receber a posição só do aparelho novo.')){ $('eSalvar').disabled=false; return }
     await carregarUsuarios();
     const marcados=usuarios.filter(u=>!u.administrator && eqSel.has(u.id));
     /* "contato" do aparelho = cliente principal (recebe o WhatsApp do desbloqueio): mantém o atual se continuar marcado */
@@ -9206,7 +9216,8 @@ $('eSalvar').onclick=async ()=>{
       if($('eSemBloq').checked) at.semBloqueio=true; else delete at.semBloqueio; /* 26/10/2026 */
       if($('ePortatil').checked) at.portatil=true; else delete at.portatil; /* 09/12/2026 */
       if(eqIcone){ at.icone=eqIcone; if(eqIcCor) at.iconeCor=eqIcCor; else delete at.iconeCor } else { delete at.icone; delete at.iconeCor } /* 16/10/2026 */
-      r=await api('/api/devices/'+editandoId,{method:'PUT',headers:JSONH,body:JSON.stringify(Object.assign({},v.raw,{name:nome,phone:fone,contact:email,attributes:at}))});
+      if(imeiMudou){ at.imeiAnterior=imeiVelho; at.imeiTrocadoEm=hojeIso() } /* 23/12/2026: dá para voltar atrás */
+      r=await api('/api/devices/'+editandoId,{method:'PUT',headers:JSONH,body:JSON.stringify(Object.assign({},v.raw,{name:nome,phone:fone,contact:email,attributes:at},imeiMudou?{uniqueId:imei}:{}))});
     } else {
       r=await api('/api/devices',{method:'POST',headers:JSONH,body:JSON.stringify({name:nome,uniqueId:imei,phone:fone,contact:email,attributes:Object.assign(placa?{placa:placa}:{},$('eTipo').value?{tipoAparelho:$('eTipo').value}:{},eqIcone?{icone:eqIcone}:{},eqIcone&&eqIcCor?{iconeCor:eqIcCor}:{},$('eSemBloq').checked?{semBloqueio:true}:{},$('ePortatil').checked?{portatil:true}:{},{cadastradoEm:hojeIso()})})});
     }
