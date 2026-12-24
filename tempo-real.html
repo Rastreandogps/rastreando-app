@@ -4248,7 +4248,7 @@ function listaPick(){
     if(!q) return true;
     if(String(v.nome||'').toLowerCase().includes(q)) return true;
     if(qa && String(v.placa||'').toLowerCase().replace(/[^a-z0-9]/g,'').includes(qa)) return true;
-    if(ehAdmin && qd.length>=3 && (soDigitos(v.imei).includes(qd) || soDigitos(v.fone).includes(qd))) return true;
+    if(ehAdmin && qd.length>=3 && !/[a-z]/i.test(q) && (soDigitos(v.imei).includes(qd) || soDigitos(v.fone).includes(qd))) return true;
     if(buscaCliTxt(v).includes(q)) return true; /* 28/10/2026 (dono): igual ao computador, acha pelo nome do cliente/empresa */
     return false;
   });
@@ -6937,7 +6937,7 @@ function histVeiculos(){
   const sel=$('hVeic'), atual=+sel.value||selId;
   const q=String(($('hBusca')||{}).value||'').trim().toLowerCase(), qd=q.replace(/\D/g,'');
   let lista=veiculos.slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR',{sensitivity:'base'}));
-  if(q) lista=lista.filter(v=>{ const b=(v.nome+' '+(v.placa||'')+' '+(v.contato||'')+' '+(ehAdmin?rotuloCliente(v):'')).toLowerCase(); return b.includes(q) || (qd.length>=3 && b.replace(/\D/g,'').includes(qd)) });
+  if(q) lista=lista.filter(v=>{ const b=(v.nome+' '+(v.placa||'')+' '+(v.contato||'')+' '+(ehAdmin?rotuloCliente(v):'')).toLowerCase(); return b.includes(q) || (qd.length>=3 && !/[a-z]/i.test(q) && b.replace(/\D/g,'').includes(qd)) });
   sel.innerHTML=lista.length ? lista.map(v=>'<option value="'+v.id+'">'+esc(v.nome)+(v.placa?' · '+esc(v.placa):'')+'</option>').join('') : '<option value="">Nenhum veículo encontrado</option>';
   if(lista.some(v=>v.id===atual)) sel.value=String(atual);
   return +sel.value!==atual;   /* true = a busca trocou o veículo escolhido */
@@ -8432,9 +8432,11 @@ const FILTROS_EQ=[
 let filtroEq='todos', assinaturaEq='';
 try{ filtroEq=localStorage.getItem('rg_eq_filtro')||'todos' }catch(e){}
 if(!FILTROS_EQ.some(f=>f.id===filtroEq)) filtroEq='todos';
+const plLimpa=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+/* 23/12/2026 (dono, placa QOF8H10): só procura no IMEI/chip quando a busca é SÓ de números; com letras, os números da placa traziam outros aparelhos */
 function listaEquipBusca(){
   const q=$('aSearch').value.trim().toLowerCase(), qn=soNum(q);
-  return veiculos.filter(v=>!q||[v.nome,v.placa,v.contato,rotuloCliente(v)].join(' ').toLowerCase().includes(q)||(qn.length>=3&&(soNum(v.imei).includes(qn)||soNum(v.fone).includes(qn))));
+  return veiculos.filter(v=>!q||[v.nome,v.placa,v.contato,rotuloCliente(v)].join(' ').toLowerCase().includes(q)||(plLimpa(q).length>=3&&plLimpa(v.placa).includes(plLimpa(q)))||(qn.length>=3 && !/[a-z]/i.test(q)&&(soNum(v.imei).includes(qn)||soNum(v.fone).includes(qn))));
 }
 function desenharFiltrosEq(base){
   const box=$('aFiltrosEq'); if(!box) return;
@@ -9665,7 +9667,7 @@ function smBase(){
 function smDesenhar(){
   $('smFil').innerHTML=SM_FILTROS.map(id=>{ const f=FILTROS_EQ.find(x=>x.id===id); if(!f) return ''; const n=veiculos.filter(f.ok).length; return '<button type="button" data-sf="'+id+'" class="'+(smFiltro===id?'on':'')+'">'+esc(f.t)+' '+n+'</button>' }).join('');
   const q=$('smBusca').value.trim().toLowerCase(), qd=q.replace(/\D/g,'');
-  const lista=smBase().filter(v=>{ if(!q) return true; const b=(v.nome+' '+(v.imei||'')+' '+(v.fone||'')+' '+(v.fone?fmtFone(v.fone):'')+' '+(v.placa||'')).toLowerCase(); return b.includes(q) || (qd.length>=3 && b.replace(/\D/g,'').includes(qd)) });
+  const lista=smBase().filter(v=>{ if(!q) return true; const b=(v.nome+' '+(v.imei||'')+' '+(v.fone||'')+' '+(v.fone?fmtFone(v.fone):'')+' '+(v.placa||'')).toLowerCase(); return b.includes(q) || (qd.length>=3 && !/[a-z]/i.test(q) && b.replace(/\D/g,'').includes(qd)) });
   $('smBuscaN').textContent=q?lista.length+' de '+smBase().length:'';
   $('smLista').innerHTML=lista.map(v=>{
     const tem=!!v.fone, st=estEquip(v)[1], r=smRes[v.id];
@@ -9963,7 +9965,7 @@ function imFiltrar(){
   $('imCorpo').querySelectorAll('.imli').forEach(el=>{
     tot++;
     const b=el.dataset.busca||'', bd=b.replace(/\D/g,'');
-    const ok=!q || b.includes(q) || (qd.length>=3 && bd.includes(qd));
+    const ok=!q || b.includes(q) || (qd.length>=3 && !/[a-z]/i.test(q) && bd.includes(qd));
     el.style.display=ok?'':'none'; if(ok) n++;
   });
   $('imBuscaN').textContent=q?(n+' de '+tot):'';
@@ -13626,7 +13628,7 @@ function emergPintar(){
   const q=String($('emBusca').value||'').trim().toLowerCase(), qd=q.replace(/\D/g,'');
   const lista=(d.lista||[]).filter(v=>{ if(!q) return true;
     const t=[v.nome,v.placa,v.cliente,v.contato].join(' ').toLowerCase();
-    return t.includes(q) || (qd.length>=4 && (soDigitos(v.fone).includes(qd) || String(v.imei||'').includes(qd))) })
+    return t.includes(q) || (qd.length>=4 && !/[a-z]/i.test(q) && (soDigitos(v.fone).includes(qd) || String(v.imei||'').includes(qd))) })
     .sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
   if(!lista.length){ $('emLista').innerHTML='<p class="asinfo">Nenhum veículo encontrado.</p>'; return }
   $('emLista').innerHTML=lista.slice(0,80).map(v=>{
