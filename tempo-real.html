@@ -8030,7 +8030,7 @@ function registrarAcesso(){
   try{ if(localStorage.getItem('rg_aparelho_dono')==='1') return }catch(e){} /* 04/11/2026 (dono): celular onde o administrador já entrou não conta acesso de cliente (nem o selo Instalado) */
   const t=lsGet('rg_token'); if(!t) return;
   fetch(DESB_URL,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',
-    body:JSON.stringify({acao:'acesso',token:t,disp:dispAtual(),inst:instalado(),ap:apId(),mod:apModelo,v:VERSAO_APP})}).catch(()=>{}); /* 04/11/2026: conta se está instalado ou no navegador · 19/12/2026: código do aparelho (quantos aparelhos usam a conta) */
+    body:JSON.stringify({acao:'acesso',token:t,disp:dispAtual(),inst:instalado()||appNativo(),ap:apId(),mod:apModelo,v:VERSAO_APP})}).catch(()=>{}); /* 04/11/2026: conta se está instalado ou no navegador (24/12: o app da Play Store conta como instalado) · 19/12/2026: código do aparelho (quantos aparelhos usam a conta) */
 }
 /* 19/12/2026 (dono): APARELHOS NA CONTA. Cada aparelho ganha um código próprio, guardado nele; o servidor conta quantos
    aparelhos diferentes abriram a conta. Limpar os dados do navegador (ou abrir pelo Safari E pelo ícone no iPhone) conta como outro. */
@@ -8090,7 +8090,7 @@ function valorAcesso(u){
 /* 04/11/2026 (dono): selo de app instalado (tela inicial) ou só pelo navegador */
 function seloInst(a){
   if(!a || !a.instInfo) return '';
-  return a.instMs?' <span class="seloinst ok" title="Já abriu o app instalado na tela inicial">📱 Instalado</span>':' <span class="seloinst nav" title="Só abriu pelo navegador: mande o link de instalação">🌐 Pelo navegador</span>';
+  return a.instMs?' <span class="seloinst ok" title="Já abriu o app instalado (Play Store ou tela inicial)">📱 Instalado</span>':' <span class="seloinst nav" title="Só abriu pelo navegador: mande o link de instalação">🌐 Pelo navegador</span>';
 }
 function valorEvento(u,pre){
   if(!acessosMapa) return '<span class="fmut">carregando...</span>';
