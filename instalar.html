@@ -86,21 +86,13 @@ main{width:100%;max-width:440px;display:flex;flex-direction:column;gap:16px}
   </div>
 
   <div class="ok" id="jaInstalado" hidden>O aplicativo já está instalado neste aparelho.</div>
-  <div class="ok" id="instaladoAgora" hidden>Pronto! O aplicativo foi instalado. Procure o ícone “Rastreando” na tela do seu celular.</div>
 
-  <!-- Android -->
+  <!-- Android: 23/12/2026 (dono) — direto na Google Play -->
   <section class="card" id="android" hidden>
     <h2>Instalar no Android</h2>
-    <div class="aviso" id="avisoAndroidWeb" hidden style="margin-bottom:12px">Esta página abriu dentro de outro aplicativo (como WhatsApp ou Instagram). Toque nos três pontinhos <b>⋮</b> e escolha <b>Abrir no Chrome</b> para poder instalar.</div>
-    <button class="btn" id="btnInstalar" disabled>Instalar o aplicativo</button>
-    <div id="manualAndroid" hidden style="margin-top:14px">
-      <p class="peq" style="text-align:left;margin-bottom:10px">Se o botão não funcionar, faça assim no Chrome:</p>
-      <ol class="steps">
-        <li><span>Toque nos <b>três pontinhos ⋮</b> no canto de cima da tela.</span></li>
-        <li><span>Toque em <b>Instalar aplicativo</b> (ou <b>Adicionar à tela inicial</b>).</span></li>
-        <li><span>Confirme em <b>Instalar</b>.</span></li>
-      </ol>
-    </div>
+    <a class="btn" id="btnPlay" href="https://play.google.com/store/apps/details?id=br.com.rastreandogpsbr.app"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M5 3.2v17.6c0 .8.9 1.3 1.6.9l14.6-8.8c.7-.4.7-1.4 0-1.8L6.6 2.3C5.9 1.9 5 2.4 5 3.2z"/></svg>Baixar na Google Play</a>
+    <p class="peq" style="margin-top:12px">Na Google Play, toque em <b>Instalar</b>. Depois é só abrir e entrar com o seu login e senha.</p>
+    <p class="peq" style="margin-top:8px">Seu celular não tem Google Play? <a href="tempo-real.html" style="color:inherit">Use pelo navegador</a>.</p>
   </section>
 
   <!-- iPhone -->
@@ -131,7 +123,6 @@ main{width:100%;max-width:440px;display:flex;flex-direction:column;gap:16px}
   var navegadorInterno = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|TikTok|; wv\)/i.test(ua) ||
     (ios && !/Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua));
   var $ = function(id){ return document.getElementById(id) };
-  var promptAdiado = null;
 
   if (standalone) {
     $('jaInstalado').hidden = false;
@@ -142,8 +133,9 @@ main{width:100%;max-width:440px;display:flex;flex-direction:column;gap:16px}
     if (navegadorInterno) $('avisoIosWeb').hidden = false;
   } else if (android) {
     $('android').hidden = false;
-    if (navegadorInterno) { $('avisoAndroidWeb').hidden = false; $('manualAndroid').hidden = false; }
-    else setTimeout(function(){ if (!promptAdiado) $('manualAndroid').hidden = false }, 2500);
+    /* vai sozinho para a loja uma vez; se a pessoa voltar, fica o botão */
+    var ja = false; try { ja = sessionStorage.getItem('rg_play') === '1'; sessionStorage.setItem('rg_play', '1') } catch (e) {}
+    if (!ja) setTimeout(function(){ location.href = $('btnPlay').href }, 600);
   } else {
     $('outros').hidden = false;
   }
@@ -179,21 +171,7 @@ main{width:100%;max-width:440px;display:flex;flex-direction:column;gap:16px}
     window.addEventListener('resize', atualizar);
   }
 
-  window.addEventListener('beforeinstallprompt', function(e){
-    e.preventDefault();
-    promptAdiado = e;
-    $('btnInstalar').disabled = false;
-    $('manualAndroid').hidden = true;
-  });
-  $('btnInstalar').addEventListener('click', function(){
-    if (!promptAdiado) { $('manualAndroid').hidden = false; return }
-    promptAdiado.prompt();
-    promptAdiado.userChoice.then(function(r){
-      if (r && r.outcome === 'accepted') { $('android').hidden = true; $('instaladoAgora').hidden = false }
-      promptAdiado = null; $('btnInstalar').disabled = true;
-    }).catch(function(){});
-  });
-  window.addEventListener('appinstalled', function(){ $('android').hidden = true; $('instaladoAgora').hidden = false });
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault() }); /* no Android a instalação é pela Google Play */
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(function(){});
