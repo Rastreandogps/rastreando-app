@@ -8140,7 +8140,12 @@ async function cpfsLimparOrfaos(){
   if(cpfsLimpou || !ehAdmin || !usuarios.length || !cpfsMapa) return;
   cpfsLimpou=true;
   const ids=new Set(usuarios.map(u=>String(u.id)));
-  const orfaos=Object.keys(cpfsMapa).filter(id=>cpfsMapa[id] && cpfsMapa[id].cpf && !ids.has(String(id)));
+  let orfaos=Object.keys(cpfsMapa).filter(id=>cpfsMapa[id] && cpfsMapa[id].cpf && !ids.has(String(id)));
+  if(!orfaos.length) return;
+  /* 29/12/2026: a lista aberta pode estar velha (cliente criado em outra tela ou pelo robô) e apagava o CPF de cliente NOVO.
+     Só apaga quem também não existe na lista lida AGORA do servidor; sem conseguir ler, não apaga ninguém. */
+  try{ const r=await api('/api/users'); if(!r.ok) return; const ag=await r.json(); if(!Array.isArray(ag) || !ag.length) return;
+    const vivos=new Set(ag.map(u=>String(u.id))); orfaos=orfaos.filter(id=>!vivos.has(String(id))) }catch(e){ return }
   if(!orfaos.length || orfaos.length>50) return; /* trava: se "sumiram" muitos de uma vez, algo está errado na lista; não mexe */
   for(const id of orfaos){ try{ await fn('vincular',{userId:+id,cpf:''}); delete cpfsMapa[id] }catch(e){} }
 }
