@@ -1,10 +1,10 @@
 /* CARTÃO DE ANO-NOVO 2027 (28-29/12/2026, pedido do dono). Arquivo à parte de propósito: se falhar, o app segue igual.
-   - ETAPA DE TESTE: CLIENTES=false -> só o administrador vê, toda vez que abre o app.
-   - Quando o dono liberar: CLIENTES=true -> cada cliente vê UMA vez por aparelho e login, de 31/12 às 20h até o fim de 01/01 (horário do Rio).
+   - LIBERADO pelo dono em 29/12 às 10h07: cada um (cliente e administrador) vê UMA vez por aparelho e login, de 31/12 às 20h até o fim de 01/01 (horário do Rio).
+   - Para cancelar: CLIENTES=false.
    - Nunca aparece: na tela de entrada, com a digital/Face ID pedindo, com outra janela aberta ou para quem está com o acesso suspenso.
    - Depois de 02/01/2027 não aparece para ninguém. */
 (function(){ try{
-  var CLIENTES=false, INI=Date.parse('2026-12-31T20:00:00-03:00'), FIM=Date.parse('2027-01-02T00:00:00-03:00');
+  var CLIENTES=true, INI=Date.parse('2026-12-31T20:00:00-03:00'), FIM=Date.parse('2027-01-02T00:00:00-03:00');
   if(Date.now()>=FIM) return;
   var t0=Date.now(), feito=false, raf=0;
   function chave(){ return 'rg_anonovo27_'+String(lsGet('rg_email')||'').trim().toLowerCase() }
@@ -12,7 +12,6 @@
   function pode(){
     if(document.hidden || !auth || Date.now()>=FIM) return false;
     if(document.querySelector('#login.show,#bioLock.show,.modal.show,.pcav.show')) return false;
-    if(ehAdmin && !VER.on) return Date.now()-t0>2500;
     if(!CLIENTES || VER.on || Date.now()<INI || visto()) return false;
     if(bloqueioNivel==='bloqueado') return false;
     return Date.now()-t0>9000; /* tempo de saber se o acesso está suspenso */
@@ -38,7 +37,7 @@
       '#anv canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}';
     var v=document.createElement('div'); v.id='anv';
     v.innerHTML='<div class="anc" role="dialog" aria-modal="true" aria-label="Feliz Ano Novo 2027"><small>Feliz Ano Novo</small><h2>2027</h2><p>Obrigado por confiar na Rastreando GPS. Que seja um ano de paz e de bons caminhos.</p><button type="button">Obrigado!</button></div><canvas aria-hidden="true"></canvas>';
-    function fechar(){ cancelAnimationFrame(raf); document.removeEventListener('keydown',tecla); if(!(ehAdmin&&!VER.on)) try{ localStorage.setItem(chave(),'1') }catch(e){} v.classList.remove('on'); setTimeout(function(){ v.remove(); st.remove() },320) }
+    function fechar(){ cancelAnimationFrame(raf); document.removeEventListener('keydown',tecla); try{ localStorage.setItem(chave(),'1') }catch(e){} v.classList.remove('on'); setTimeout(function(){ v.remove(); st.remove() },320) }
     function tecla(e){ if(e.key==='Escape') fechar() }
     v.querySelector('button').onclick=fechar; document.addEventListener('keydown',tecla);
     document.head.appendChild(st); document.body.appendChild(v);
