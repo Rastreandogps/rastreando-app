@@ -11532,8 +11532,16 @@ async function bioVerificar(){
     allowCredentials:[{type:'public-key', id:deB64u(id), transports:['internal']}]}});
   return !!r;
 }
+/* 30/12/2026 (dono): atualizar a página (logo ou versão nova) não pede a digital de novo. A marca fica só enquanto o app está
+   aberto (sessionStorage): fechou por completo, ou ficou 5 min ou mais fora, pede. Travado não ganha marca. */
+const bioOkLer=()=>{ try{ const j=JSON.parse(sessionStorage.getItem('rg_bio_ok')||'null'); return j&&j.k===bioChave()?j:null }catch(e){ return null } };
+const bioOkPor=()=>{ try{ sessionStorage.setItem('rg_bio_ok',JSON.stringify({k:bioChave(),em:Date.now()})) }catch(e){} };
+const bioOkTirar=()=>{ try{ sessionStorage.removeItem('rg_bio_ok') }catch(e){} };
+const bioOkVale=()=>{ const j=bioOkLer(); return !!j && Date.now()>=j.em && Date.now()-j.em<BIO_MIN_FORA };
+window.addEventListener('pagehide',()=>{ if(document.visibilityState==='visible' && bioOkLer()) bioOkPor() });
 function bioTravar(){
   if(!bioAtivo() || !auth) return;
+  bioOkTirar();
   $('bioErr').textContent=''; $('bioLock').classList.add('show');
   bioDestravar(true);
 }
@@ -11541,7 +11549,7 @@ async function bioDestravar(auto){
   if(bioVerificando) return; bioVerificando=true;
   $('bioDesb').disabled=true; $('bioErr').textContent='';
   try{
-    if(await bioVerificar()){ $('bioLock').classList.remove('show'); bioForaEm=0 }
+    if(await bioVerificar()){ $('bioLock').classList.remove('show'); bioForaEm=0; bioOkPor() }
   }catch(e){
     /* no iPhone a primeira tentativa automática pode exigir um toque: só mostra erro se a pessoa tocou */
     if(!auto) $('bioErr').textContent = (e && e.name==='NotAllowedError') ? 'Não foi possível confirmar. Toque em Desbloquear para tentar de novo.' : 'A digital/Face ID não funcionou neste celular. Use "Entrar com senha".';
@@ -11580,7 +11588,7 @@ $('bioSim').onclick=async()=>{
   catch(e){ $('bioMErr').textContent = (e && e.name==='NotAllowedError') ? 'Cancelado. Toque em Ativar para tentar de novo.' : 'Não foi possível ativar neste celular.'; $('bioSim').disabled=false }
 };
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden'){ bioForaEm=Date.now(); return }
+  if(document.visibilityState==='hidden'){ bioForaEm=Date.now(); if(bioOkLer()) bioOkPor(); return }
   if(bioForaEm && Date.now()-bioForaEm>=BIO_MIN_FORA && !$('bioLock').classList.contains('show')) bioTravar();
 });
 
@@ -11596,7 +11604,7 @@ function sair(msg){
     location.replace(location.pathname+location.search); return;
   }
   if(VER.on){ const n=VER.nome||VER.login||'cliente'; verComoSair(); msg='Você saiu da conta de '+n+'. Pode fechar esta aba.' } /* 16/10/2026: "vendo como" não mexe no login de administrador */
-  else { lsDel('rg_token'); lsDel('rg_email'); lsDel('rg_emerg_ok'); lsDel('rg_emerg_reg'); try{ localStorage.removeItem('rg_tok_em'); localStorage.removeItem('rg_tok_tent') }catch(e){} try{sessionStorage.removeItem('rg_basic')}catch(e){} }
+  else { bioOkTirar(); lsDel('rg_token'); lsDel('rg_email'); lsDel('rg_emerg_ok'); lsDel('rg_emerg_reg'); try{ localStorage.removeItem('rg_tok_em'); localStorage.removeItem('rg_tok_tent') }catch(e){} try{sessionStorage.removeItem('rg_basic')}catch(e){} }
   try{ $('btnEmerg').classList.remove('show'); emergFalhas=0 }catch(e){}
   /* 16/10/2026 (revisão): nada da conta anterior fica para a próxima no mesmo aparelho */
   try{ fechar() }catch(e){}
@@ -13916,8 +13924,9 @@ try{ setInterval(natalTick,700) }catch(e){}
     $('login').classList.remove('show');
     if(VER.on){ verComoFaixa() } /* 16/10/2026: vendo como cliente: faixa no topo e sem digital/Face ID */
     else {
-    if(bioAtivo()) $('bioLock').classList.add('show'); /* cobre a tela na hora, antes de checar o celular */
-    bioChecar().then(ok=>{ if(!ok){ $('bioLock').classList.remove('show'); return } if(bioAtivo()) bioTravar(); else setTimeout(bioOferecer,2500) });
+    const bioPula=bioAtivo() && bioOkVale(); /* 30/12/2026: só recarregou a página */
+    if(bioAtivo() && !bioPula) $('bioLock').classList.add('show'); /* cobre a tela na hora, antes de checar o celular */
+    bioChecar().then(ok=>{ if(!ok){ $('bioLock').classList.remove('show'); return } if(bioPula) return; if(bioAtivo()) bioTravar(); else setTimeout(bioOferecer,2500) });
     setTimeout(()=>{ try{ pushAutoNativo() }catch(e){} },1200); /* 20/12/2026: app da loja pede a notificação logo depois de entrar (uma vez) */
     }
     await descobrirAdmin();
